@@ -1,4 +1,4 @@
-# T11: Indexes on encrypted columns
+# LREI-DB: Leakage-Resistant Encrypted Indexing (ADM project T11)
 
 ADM semester project, "Breaking and Defending Database Internals" (Cycle Ingénieur S3, Fall 2026).
 
