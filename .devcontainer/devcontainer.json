@@ -1,0 +1,18 @@
+{
+  // Fallback for laptops that cannot run Docker: GitHub Codespaces.
+  // Upload the CONTENT of adm_env (this .devcontainer folder included) to the root of a GitHub
+  // repository, then Code -> Codespaces -> Create codespace. Inside, just type: psql
+  "name": "ADM course",
+  "dockerComposeFile": ["../docker-compose.yml", "docker-compose.workspace.yml"],
+  "service": "workspace",
+  "runServices": ["workspace", "postgres", "redis", "mongo"],
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": { "version": "17" }
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y postgresql-client && pip install --user psycopg[binary] pandas matplotlib jupyter duckdb pyarrow redis pymongo pyspark",
+  "forwardPorts": [5432, 6379, 27017],
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python", "ms-toolsai.jupyter"] }
+  }
+}

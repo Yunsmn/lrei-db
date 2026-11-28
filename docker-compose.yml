@@ -1,0 +1,44 @@
+# ADM course environment (students): PostgreSQL 16 + pgvector; Redis and MongoDB from Chapter 11.
+# Usage: see README.md in this folder.
+name: adm-t11
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    command: [ "postgres", "-c", "shared_preload_libraries=pg_stat_statements" ]
+    environment:
+      POSTGRES_USER: adm
+      POSTGRES_PASSWORD: adm
+      POSTGRES_DB: adm_lab
+    ports:
+      # Port 5432 already used by a local PostgreSQL? Create a file .env containing ADM_PG_PORT=5433
+      - "127.0.0.1:${ADM_PG_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - ./scripts:/scripts:ro          # put lab .sql files here, run them with: psql ... -f /scripts/<file>
+    shm_size: 256mb
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U adm -d adm_lab" ]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 120s
+
+  redis:
+    image: redis:7
+    profiles: [ "nosql" ]
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  mongo:
+    image: mongo:7
+    profiles: [ "nosql" ]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodata:/data/db
+
+volumes:
+  pgdata:
+  mongodata:

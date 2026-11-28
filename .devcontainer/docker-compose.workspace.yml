@@ -1,0 +1,12 @@
+# Relative paths resolve from the folder of the FIRST compose file (the repository root).
+services:
+  workspace:
+    image: mcr.microsoft.com/devcontainers/python:3.12
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces:cached
+    environment:
+      PGHOST: postgres
+      PGUSER: adm
+      PGPASSWORD: adm
+      PGDATABASE: adm_lab

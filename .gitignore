@@ -1,0 +1,7 @@
+.env
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.t11_key
+.pytest_cache/
+*.egg-info/
