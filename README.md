@@ -8,6 +8,12 @@ index (and the ciphertext) reveal?
 **Seed papers.** Popa et al., *CryptDB*, SOSP 2011 · Naveed, Kamara, Wright, *Inference attacks on
 property-preserving encrypted databases*, CCS 2015. Course link: Ch3 Indexing.
 
+**Our angle (draft, see [teammates.md](teammates.md)).** Deterministic encryption keeps the
+index usable but leaks value frequencies. We want to keep the encryption **random** and add a very
+faint signal (a short keyed tag, possibly noisy) that the index can use but that is as hard as
+possible to exploit, then **measure the trade-off** between leakage and index usefulness against
+several attacks. The seed papers are a starting point, not a limit.
+
 **Setup.** `customers.country` from `adm_lab` (10,000 rows, 5 countries) is encrypted client-side
 under two schemes, and the key never reaches PostgreSQL:
 
@@ -50,11 +56,7 @@ tests/               unit tests
 
 ## Team
 
-| Role | Member |
-|---|---|
-| Builder | TBD |
-| Attacker | TBD |
-| Defender & writer | TBD |
+Roles, split and Monday checklist: **[teammates.md](teammates.md)** (draft, to discuss).
 
 ## Ethics
 
