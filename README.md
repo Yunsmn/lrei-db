@@ -54,10 +54,6 @@ paper/               4-page IEEE/ACM paper + LLM annex
 tests/               unit tests
 ```
 
-## Team
-
-Roles, split and Monday checklist: **[teammates.md](teammates.md)** (draft, to discuss).
-
 ## Ethics
 
 All attacks run only on this local Docker setup.
