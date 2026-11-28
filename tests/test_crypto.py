@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from cryptography.exceptions import InvalidTag
 
 from t11.crypto import ciphers_from_master
 
@@ -31,5 +32,5 @@ def test_tampered_ciphertext_rejected(ciphers):
     for cipher in (rnd, det):
         blob = bytearray(cipher.encrypt("US"))
         blob[-1] ^= 1
-        with pytest.raises(Exception):
+        with pytest.raises(InvalidTag):
             cipher.decrypt(bytes(blob))
