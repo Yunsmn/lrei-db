@@ -1,0 +1,104 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.5cm,top=1.2cm,bottom=1.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{0.55em}{0.2em}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.25em}
+\pagestyle{empty}
+
+% Team: edit names here
+\newcommand{\attacker}{Malek Awlaqi}
+\newcommand{\defender}{Younes Menfalouti}
+\newcommand{\builder}{Youssef Aouzah}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries LREI-DB: Measuring and Reducing the Leakage of Indexes on Encrypted Columns}\\[0.15em]
+{\small ADM Semester Project, Topic T11 (Ch3 Indexing) \quad\textperiodcentered{}\quad J2 proposal, 30 November 2026}\\[0.1em]
+{\small Attacker: \attacker \quad\textperiodcentered{}\quad Defender: \defender \quad\textperiodcentered{}\quad Builder \& evaluator: \builder}
+\end{center}
+
+\section{Seed papers}
+CryptDB~[1] runs SQL over encrypted data without giving the key to the server. To evaluate
+equality predicates, joins and indexes, it lowers a column to \emph{deterministic encryption}
+(DET): the same plaintext always gives the same ciphertext, so the server can compare and index
+values it cannot read. Naveed et al.~[2] show that this is enough to break it: with only the DET
+column and public statistics about the attribute, frequency analysis matches the most frequent
+ciphertext to the most frequent value, and so on, recovering a large share of the records of real
+hospital databases. The attack works because DET preserves the exact histogram of the column.
+
+\section{Threat model}
+\textbf{Attacker:} an honest-but-curious DBA, or anyone with a snapshot of the database files or a
+backup. \textbf{Sees:} every ciphertext, the index, the planner statistics. \textbf{Does not have:}
+the key (encryption is done client-side). \textbf{Knows:} the public distribution of the attribute.
+\textbf{Wants:} the plaintext \texttt{country} of each customer.
+We checked that PostgreSQL already hands over the histogram: after \texttt{ANALYZE},
+\texttt{pg\_stats} for our DET column gives \texttt{n\_distinct = 5} and
+\texttt{most\_common\_freqs = \{0.208, 0.204, 0.200, 0.194, 0.194\}}, so the attacker does not
+even need to scan the table. For the randomly encrypted column it only reports ``all distinct''.
+
+\section{Our idea}
+Random encryption (RND) hides everything but makes the index useless; DET keeps the index but leaks
+the histogram. We keep the column \emph{randomly} encrypted (AES-GCM) and add a faint, tunable
+signal for the index: a keyed tag $t = \mathrm{HMAC}_k(v)$ truncated to $b$ bits, indexed with a
+B-tree. A lookup computes the tag on the client, uses the index on $t$, then decrypts the rows and
+drops the false positives. With small $b$, several values share a tag and the server only sees
+merged frequencies. Stretch: randomized tags (correct with probability $p$, random otherwise) to blur
+the counts further. A signal the index can use is a signal the attacker can see, so we do not
+claim zero leakage: we measure the trade-off between leakage and index usefulness.
+
+\section{Hypotheses (they can be wrong)}
+\begin{itemize}
+  \item[\textbf{H1}] On a skewed \texttt{country} distribution, frequency analysis on DET recovers
+    more than 90\% of rows, against chance level (the share of the largest class) on RND, because
+    DET maps the plaintext histogram one-to-one onto the ciphertext histogram.
+  \item[\textbf{H2}] Lowering $b$ pushes recovery towards chance, while a tag lookup stays faster
+    than a full scan as long as each tag bucket is small enough for the planner to keep the index.
+    We expect a $b$ where both hold. This may fail with few distinct values (5 in
+    \texttt{adm\_lab}), where tags merge either everything or nothing, so we also test a larger,
+    skewed domain.
+\end{itemize}
+
+\section{Measurements}
+\textbf{Data:} \texttt{adm\_lab.customers} (10,000 rows) and a skewed variant (\texttt{country} drawn
+from a Zipf-like distribution over $K$ countries; $K$ and the skew are parameters).
+\textbf{Schemes:} plaintext, RND, DET, TAG$_b$ for $b = 1\ldots8$ (TAG$_{b,p}$ as stretch).
+\textbf{Attack:} \% of rows and \% of distinct values recovered; 20 runs with fresh keys, median and
+spread. \textbf{Cost:} lookup latency (cold and warm buffer pool), index size, rows fetched and
+decrypted per lookup (false positives), planner choice (\texttt{EXPLAIN}), load time.
+Every prediction is committed to git before its run.
+
+\section{Scope (FFF topic) and status}
+\textbf{Must:} DET baseline and its attack, TAG$_b$ without noise, all cost measurements.
+\textbf{Stretch:} noisy tags, and an attack that estimates the true counts through the noise.
+\textbf{If time:} access-pattern attacks (which rows each query returns).
+\textbf{Running now:} PostgreSQL 16 in Docker with \texttt{adm\_lab}; RND and DET tables encrypted
+client-side; \texttt{make t11-check} shows 10,000 vs.\ 5 distinct ciphertexts and the B-tree in use;
+CI runs the full setup and tests on every change.
+\textbf{Next:} skewed data and frequency attack (Tue), TAG$_b$ (Wed), full run (Wed--Thu), paper and
+slides (Thu).
+
+\section*{References}
+{\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=2em]
+  \item R.\,A.~Popa, C.\,M.\,S.~Redfield, N.~Zeldovich, H.~Balakrishnan. CryptDB: Protecting
+confidentiality with encrypted query processing. \emph{SOSP}, 2011.
+  \item M.~Naveed, S.~Kamara, C.\,V.~Wright. Inference attacks on property-preserving encrypted
+databases. \emph{ACM CCS}, 2015.
+  \item H.~Hac{\i}g{\"u}m{\"u}{\c{s}}, B.~Iyer, C.~Li, S.~Mehrotra. Executing SQL over encrypted data in the
+database-service-provider model. \emph{SIGMOD}, 2002.
+  \item M.-S.~Lacharité, K.\,G.~Paterson. Frequency-smoothing encryption: preventing snapshot attacks on
+deterministically encrypted data. \emph{IACR Trans. Symmetric Cryptology}, 2018.
+\end{enumerate}
+}
+
+\end{document}
