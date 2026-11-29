@@ -2,8 +2,10 @@
 export
 
 PSQL := docker compose exec postgres psql -U adm adm_lab
+# non-interactive variant for scripts (also works in CI, where there is no TTY); stops on SQL errors
+PSQL_RUN := docker compose exec -T postgres psql -U adm adm_lab -v ON_ERROR_STOP=1
 
-.PHONY: setup up down reset psql check t11-check load test
+.PHONY: setup up down reset psql check t11-check load test lint format
 
 setup:            ## install Python deps into .venv
 	uv sync
@@ -21,13 +23,21 @@ psql:
 	$(PSQL)
 
 check:            ## course environment check (expects OK)
-	$(PSQL) -f /scripts/check_env.sql
+	$(PSQL_RUN) -f /scripts/check_env.sql
 
 load:             ## encrypt customers.country client-side into t11.* tables
 	uv run python -m t11.load
 
 t11-check:        ## what the server sees for each scheme
-	$(PSQL) -f /scripts/t11_check.sql
+	$(PSQL_RUN) -f /scripts/t11_check.sql
 
-test:
+test:             ## unit tests + DB tests (DB tests are skipped if the container is not up/loaded)
 	uv run pytest -q
+
+lint:             ## same checks as CI
+	uv run ruff check .
+	uv run ruff format --check .
+
+format:           ## auto-fix lint and formatting
+	uv run ruff check --fix .
+	uv run ruff format .

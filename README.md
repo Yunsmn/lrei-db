@@ -40,6 +40,20 @@ Port 5432 already in use? Create `.env` with `ADM_PG_PORT=5433` (read by both Do
 `make reset` wipes the volume and reloads everything. The client key is in `.t11_key` (gitignored),
 or you can pass it as hex in `T11_KEY`.
 
+## CI
+
+Every push to `main` and every pull request runs [GitHub Actions](.github/workflows/ci.yml):
+
+| Job | What it checks |
+|---|---|
+| Lint and lockfile | `uv.lock` is in sync with `pyproject.toml`, `ruff check`, `ruff format --check` (`make lint` locally) |
+| Unit tests | `pytest -m "not db"` on Python 3.11 and 3.12 |
+| PostgreSQL integration | the real `make up` → `make check` (must print OK) → `make load` → `make t11-check`, then `tests/test_db.py`: dataset checksum, every row encrypted, random = all distinct, deterministic = same histogram as plaintext, decryption with the client key, index usable |
+| Project rules | no `.env` / `.t11_key` committed; on PRs, a prediction is never edited or deleted after it was committed, and its Result comes in a later commit than the prediction ([check_predictions.py](.github/scripts/check_predictions.py)) |
+
+`make test` locally runs the DB tests too when the container is up and loaded, and skips them
+otherwise. In CI they cannot skip (`T11_REQUIRE_DB=1`). `make format` auto-fixes lint.
+
 ## Layout
 
 ```
