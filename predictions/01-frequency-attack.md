@@ -25,5 +25,30 @@ We expect:
 Numeric guess: DET-Zipf 91%, DET-uniform 20%, RND-uniform 21%, RND-Zipf 28%.
 
 ## Result (added after the run, separate commit)
-Measured:
+Measured: `make demo`, 5 runs, local Docker, raw data in `results/01_frequency_attack.csv`.
+
+| dataset | scheme | rows recovered | values | chance (largest class) |
+|---|---|---|---|---|
+| adm_lab uniform, K=5 | RND | 20.04% | 0/5 | 20.78% |
+| adm_lab uniform, K=5 | DET | 20.78% | 1/5 | 20.78% |
+| Zipf s=1, K=20 | RND | 27.47% | 0/20 | 27.47% |
+| Zipf s=1, K=20 | DET | **92.24%** | **15/20** | 27.47% |
+
 Right or wrong, and why:
+- **DET-Zipf: right** (91% predicted, 92.24% measured; 15/20 values predicted and measured).
+  `pg_stats` listed all 20 ciphertexts with exact frequencies, so the attacker never scanned the
+  table. All errors come from tail countries whose counts swap with their neighbours. H1
+  (>90%) holds, but only just.
+- **RND: right**, at chance on both datasets. On uniform data it is 20.04% (MA's share) and not
+  20.78% (DE's share), because with a flat prior the fallback guess is the first country in the
+  prior (MA), not the true largest class.
+- **DET-uniform: right on the mean (≈20%), wrong on the spread.** We predicted 0-60% between
+  runs, and every run gave exactly 20.78%. Our reasoning assumed tied counts broken by
+  ciphertext bytes (which change with the key). But `pg_stats` gives the *exact* counts
+  (2078/2039/2004/1940/1939), which are never tied, and the flat prior is ordered alphabetically,
+  so the ranking is the same for every key. The one correct value (DE) is a coincidence: the
+  largest class happens to be first alphabetically.
+- **Lesson for the measurement plan:** the attack only depends on counts, never on the key, so
+  "20 runs with fresh keys" measures zero variance. The spread must come from **re-sampling
+  the data** (new seed per run) and from varying K and s. We will change the runner before the
+  full run.

@@ -1,0 +1,21 @@
+experiment,dataset,scheme,run,rows,rows_recovered,pct_rows_recovered,distinct_values,values_recovered,chance_pct,histogram_source
+01_frequency_attack,adm_lab uniform k=5,random,1,10000,2004,20.04,5,0,20.78,pg_stats (empty: all distinct)
+01_frequency_attack,adm_lab uniform k=5,deterministic,1,10000,2078,20.78,5,1,20.78,pg_stats
+01_frequency_attack,zipf s=1 k=20,random,1,10000,2747,27.47,20,0,27.47,pg_stats (empty: all distinct)
+01_frequency_attack,zipf s=1 k=20,deterministic,1,10000,9224,92.24,20,15,27.47,pg_stats
+01_frequency_attack,adm_lab uniform k=5,random,2,10000,2004,20.04,5,0,20.78,pg_stats (empty: all distinct)
+01_frequency_attack,adm_lab uniform k=5,deterministic,2,10000,2078,20.78,5,1,20.78,pg_stats
+01_frequency_attack,zipf s=1 k=20,random,2,10000,2747,27.47,20,0,27.47,pg_stats (empty: all distinct)
+01_frequency_attack,zipf s=1 k=20,deterministic,2,10000,9224,92.24,20,15,27.47,pg_stats
+01_frequency_attack,adm_lab uniform k=5,random,3,10000,2004,20.04,5,0,20.78,pg_stats (empty: all distinct)
+01_frequency_attack,adm_lab uniform k=5,deterministic,3,10000,2078,20.78,5,1,20.78,pg_stats
+01_frequency_attack,zipf s=1 k=20,random,3,10000,2747,27.47,20,0,27.47,pg_stats (empty: all distinct)
+01_frequency_attack,zipf s=1 k=20,deterministic,3,10000,9224,92.24,20,15,27.47,pg_stats
+01_frequency_attack,adm_lab uniform k=5,random,4,10000,2004,20.04,5,0,20.78,pg_stats (empty: all distinct)
+01_frequency_attack,adm_lab uniform k=5,deterministic,4,10000,2078,20.78,5,1,20.78,pg_stats
+01_frequency_attack,zipf s=1 k=20,random,4,10000,2747,27.47,20,0,27.47,pg_stats (empty: all distinct)
+01_frequency_attack,zipf s=1 k=20,deterministic,4,10000,9224,92.24,20,15,27.47,pg_stats
+01_frequency_attack,adm_lab uniform k=5,random,5,10000,2004,20.04,5,0,20.78,pg_stats (empty: all distinct)
+01_frequency_attack,adm_lab uniform k=5,deterministic,5,10000,2078,20.78,5,1,20.78,pg_stats
+01_frequency_attack,zipf s=1 k=20,random,5,10000,2747,27.47,20,0,27.47,pg_stats (empty: all distinct)
+01_frequency_attack,zipf s=1 k=20,deterministic,5,10000,9224,92.24,20,15,27.47,pg_stats
