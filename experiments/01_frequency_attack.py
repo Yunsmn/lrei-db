@@ -127,7 +127,7 @@ def main() -> int:
                 f"{dataset:<22} {scheme:<14} {spread:<34} "
                 f"{vals:g}/{rs[0]['distinct_values']:<6} {rs[0]['chance_pct']:.2f}%"
             )
-    print(f"\nRaw results: {args.out.relative_to(REPO_ROOT)}")
+    print(f"\nRaw results: {args.out}")
     return 0
 
 
