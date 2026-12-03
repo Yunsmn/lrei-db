@@ -5,7 +5,11 @@ SELECT 'plaintext' AS scheme, count(*) AS rows, count(DISTINCT country) AS disti
 UNION ALL
 SELECT 'random',        count(*), count(DISTINCT country_ct) FROM t11.customers_rnd
 UNION ALL
-SELECT 'deterministic', count(*), count(DISTINCT country_ct) FROM t11.customers_det;
+SELECT 'deterministic', count(*), count(DISTINCT country_ct) FROM t11.customers_det
+UNION ALL
+SELECT 'tag (ciphertext)', count(*), count(DISTINCT country_ct) FROM t11.customers_tag
+UNION ALL
+SELECT 'tag (tag column)', count(*), count(DISTINCT country_tag) FROM t11.customers_tag;
 
 -- Ciphertext histogram for the deterministic column: the raw input of a frequency attack.
 SELECT encode(substr(country_ct, 1, 8), 'hex') AS ct_prefix, count(*) AS n
