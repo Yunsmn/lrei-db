@@ -5,7 +5,7 @@ PSQL := docker compose exec postgres psql -U adm adm_lab
 # non-interactive variant for scripts (also works in CI, where there is no TTY); stops on SQL errors
 PSQL_RUN := docker compose exec -T postgres psql -U adm adm_lab -v ON_ERROR_STOP=1
 
-.PHONY: setup up down reset psql check t11-check load demo test lint format
+.PHONY: setup up down reset psql check t11-check load demo cost test lint format
 
 setup:            ## install Python deps into .venv
 	uv sync
@@ -30,6 +30,9 @@ load:             ## encrypt customers.country client-side into t11.* tables
 
 demo:             ## J2 prototype: frequency attack on random vs deterministic, uniform vs skewed data
 	uv run python experiments/01_frequency_attack.py
+
+cost:             ## experiment 02: lookup cost, index size, plans, cold vs warm (restarts postgres)
+	uv run python experiments/02_cost.py
 
 t11-check:        ## what the server sees for each scheme
 	$(PSQL_RUN) -f /scripts/t11_check.sql
