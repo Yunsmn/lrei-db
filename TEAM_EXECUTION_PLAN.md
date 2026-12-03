@@ -207,7 +207,7 @@ New work:
 4. Rebase and merge the evaluation/figure PR.
 5. Open one final paper/release PR; all three members review it.
 
-No PR merges with failing CI, missing prediction history, or unresolved human decision gates.
+No PR merges with failing CI, missing prediction history, or a decision I have not resolved.
 
 ## Thirty-minute check-in protocol
 
@@ -217,7 +217,7 @@ While actively working, each member posts a compact update in their draft PR eve
 DONE: <commit, test, or result completed>
 NEXT: <one concrete action for the next 30 minutes>
 BLOCKED: <none, or @mention + exact input needed>
-DECISION: <none, or “@malekawlaqi approval required: ...”>
+DECISION: <none, or “I need your decision about: ...”>
 ```
 
 These are progress checkpoints, not promises to invent progress. If no code changed, report what was
