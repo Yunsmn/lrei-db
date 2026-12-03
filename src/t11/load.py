@@ -1,4 +1,4 @@
-"""Fill t11.customers_rnd and t11.customers_det from public.customers.
+"""Fill t11.customers_rnd, t11.customers_det and t11.customers_tag from public.customers.
 
 Usage:  python -m t11.load
 Encryption is done here, in the client; only ciphertext is sent to PostgreSQL.
@@ -11,8 +11,11 @@ import psycopg
 
 from t11.config import dsn, load_or_create_key
 from t11.crypto import ciphers_from_master
+from t11.tag import DEFAULT_BITS, TagCipher
+from t11.tag_store import create_table, load
 
 TABLES = ("t11.customers_rnd", "t11.customers_det")
+TAG_TABLE = "t11.customers_tag"
 
 
 def fetch_customers(conn: psycopg.Connection) -> list[tuple[int, str, str]]:
@@ -28,7 +31,8 @@ def copy_rows(conn: psycopg.Connection, table: str, rows) -> None:
 
 
 def main() -> int:
-    rnd, det = ciphers_from_master(load_or_create_key())
+    master = load_or_create_key()
+    rnd, det = ciphers_from_master(master)
     try:
         with psycopg.connect(dsn()) as conn:
             customers = fetch_customers(conn)
@@ -39,11 +43,14 @@ def main() -> int:
             conn.autocommit = True
             for table in TABLES:
                 conn.execute(f"VACUUM ANALYZE {table}")
+            create_table(conn, TAG_TABLE)  # also covers volumes created before init/03
+            load(conn, TAG_TABLE, customers, TagCipher(master, DEFAULT_BITS))
             elapsed = time.perf_counter() - start
     except psycopg.OperationalError as exc:
         print(f"Cannot reach PostgreSQL ({exc}). Is it running? Try: make up", file=sys.stderr)
         return 1
-    print(f"Loaded {len(customers)} rows into each of {', '.join(TABLES)} in {elapsed:.2f}s")
+    tables = ", ".join((*TABLES, f"{TAG_TABLE} (b={DEFAULT_BITS})"))
+    print(f"Loaded {len(customers)} rows into each of {tables} in {elapsed:.2f}s")
     return 0
 
 
