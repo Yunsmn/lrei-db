@@ -36,11 +36,21 @@ Sources: [experiment 01 data](../results/01_frequency_attack.csv) and
 ## What the tagged lookup measurements establish
 
 The functional experiment reports tag buckets, the number of values alone in a bucket, and lookup
-correctness. For example, the mean number of singleton values across ten runs was 5.2 at four bits
-and 19.2 at eight bits, out of 20 possible values. No false negatives were observed across the 90
-run-and-tag-size combinations in the functional results. That result concerns the correctness of
-lookup on the tested rows. The singleton counts describe bucket structure. The functional test does
-not measure plaintext recovery from tags.
+correctness. With 20 possible country values and ten runs per tag size, an average of 74% of the
+distinct country values shared a bucket at four bits. At eight bits, the average was 4%. These
+percentages count country values equally. They show how often the tag groups different values and
+do not quantify how many customer rows keep their country private.
+
+No false negatives were observed across the 90 run-and-tag-size combinations in the functional
+results. That result concerns lookup correctness on the tested rows. The experiment leaves
+plaintext recovery from tags unmeasured.
 
 Sources: [experiment 04 data](../results/04_tag_functional.csv) and
 [functional experiment notes](../predictions/04-tag-functional.md).
+
+## Future work
+
+Padding tag buckets with dummy records could make their visible sizes less informative if the
+server cannot distinguish dummy records from real ones. Padding would add storage and could add to
+the amount of data the client processes. The server could still observe which bucket a lookup
+accesses. A later evaluation can compare padded and unpadded buckets on the same synthetic data.
