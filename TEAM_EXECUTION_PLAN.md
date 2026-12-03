@@ -1,17 +1,16 @@
 # LREI-DB team execution plan
 
-Status: active coordination proposal. This document becomes the working agreement after the
-coordination PR is approved by Malek and merged.
+This is my coordination proposal for our remaining work. It becomes our working agreement after
+the team reviews it and we merge the coordination PR.
 
 ## Command structure
 
-- **Project lead and decision owner:** @malekawlaqi
-- **Defense owner:** @Yunsmn
-- **Evaluation and integration owner:** @Youssef-AOUZAH
-- **Coordinator:** Codex, acting under @malekawlaqi's direction
+- **I coordinate the work and own the attack experiments:** @malekawlaqi
+- **I need @Yunsmn to own the defense implementation.**
+- **I need @Youssef-AOUZAH to own evaluation and integration.**
 
-Routine technical choices stay with each role owner. Decisions listed under **Human decision
-gates** stop and wait for @malekawlaqi.
+You can make routine technical choices inside your assigned work. Stop and ask me about the
+decisions listed under **Decisions I need to approve**.
 
 ## Rules that prevent overlap
 
@@ -46,9 +45,9 @@ one CSV row = one experiment × dataset × scheme × parameter set × run
 The TAG table exposes `id`, `name`, `country_ct`, and `country_tag`. The tag column is indexed.
 The client searches by tag, decrypts candidates, and removes false positives.
 
-Any change to these contracts is a **human decision gate**.
+Ask me before changing any of these contracts.
 
-## @malekawlaqi — attacker and project lead
+## My work — baseline, attack experiments, and coordination
 
 Branch: `feat/malek-tag-attacks`
 
@@ -81,16 +80,16 @@ Deliverable: a draft PR that reproduces the DET/RND baseline and shows real spre
 
 Deliverable: raw CSV plus tests, with the prediction committed before results.
 
-### Step 3 — security interpretation and leadership
+### Step 3 — results and coordination
 
 - Produce the leakage-versus-tag-size figure.
 - Write the threat model, attack method, and security-results sections.
 - Review @Yunsmn's defense claims and ensure none claim zero leakage.
-- Approve or reject every human decision gate.
+- Decide the questions listed under **Decisions I need to approve**.
 
 Deliverable: reviewed security narrative and a short presentation segment.
 
-## @Yunsmn — defender and scheme owner
+## @Yunsmn — what I need you to do
 
 Branch: `feat/younes-tag-defense`
 
@@ -126,17 +125,17 @@ Deliverable: an end-to-end command that loads data and performs a correct TAG lo
 
 ### Step 3 — parameter support and documentation
 
-- Support the tag-size matrix approved by @malekawlaqi.
+- Support the tag-size matrix after I approve it.
 - Document what the server sees and what the scheme does not protect.
 - Write the defense, implementation, and limitations paper sections.
 - Review @Youssef-AOUZAH's benchmark integration for correct scheme use.
 
 Deliverable: stable interface for attacks and cost measurements.
 
-Do not implement noisy/randomized tags until the basic TAG scheme is merged and
-@malekawlaqi explicitly approves the stretch scope.
+Do not implement noisy/randomized tags until the basic TAG scheme is merged and I explicitly
+approve the extra scope.
 
-## @Youssef-AOUZAH — evaluator and integration owner
+## @Youssef-AOUZAH — what I need you to do
 
 Branch: `feat/youssef-tag-evaluation`
 
@@ -182,12 +181,12 @@ Deliverable: complete figures and reproducible result pipeline.
 
 ## Dependency requests
 
-- @Yunsmn: publish a minimal TAG contract and test vector before implementing the database layer.
-  @malekawlaqi and @Youssef-AOUZAH can then integrate without waiting for the full defense.
-- @malekawlaqi: publish the final security metric column names before the first TAG result run so
+- @Yunsmn: I need the minimal TAG contract and test vector before you implement the database layer.
+  This lets me and @Youssef-AOUZAH integrate without waiting for the full defense.
+- I will publish the final security metric column names before the first TAG result run so
   @Youssef-AOUZAH can build the combined trade-off plot.
-- @Youssef-AOUZAH: publish the corrected cost CSV schema before TAG integration so @Yunsmn can
-  expose every parameter the benchmark requires.
+- @Youssef-AOUZAH: I need the corrected cost CSV schema before TAG integration so @Yunsmn can
+  expose every parameter required by the benchmark.
 
 If a dependency is late, use a fixture or stub that follows the frozen contract. Do not copy or
 reimplement another member's production code.
@@ -224,9 +223,9 @@ DECISION: <none, or “@malekawlaqi approval required: ...”>
 These are progress checkpoints, not promises to invent progress. If no code changed, report what was
 investigated and the next experiment. Stop the cadence outside an active work session.
 
-## Human decision gates
+## Decisions I need to approve
 
-Stop and mention @malekawlaqi before any of the following:
+Stop and ask me before any of the following:
 
 1. Changing the threat model or attacker knowledge.
 2. Changing the mandatory schemes or removing a baseline.
