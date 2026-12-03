@@ -31,6 +31,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 INTERFACE_VERSION = 1
+DEFAULT_BITS = 4  # used by make load; experiments sweep b
 MIN_BITS = 1
 MAX_BITS = 32
 GCM_NONCE_BYTES = 12
