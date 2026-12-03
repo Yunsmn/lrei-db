@@ -76,6 +76,8 @@ jobs:
         run: uv run pytest -v -m db
       - name: J2 prototype runs end to end (make demo, 1 run)
         run: uv run python experiments/01_frequency_attack.py --runs 1 --out "$RUNNER_TEMP/01.csv"
+      - name: Cost runner works end to end (quick, 2 values, includes the cold restarts)
+        run: uv run python experiments/02_cost.py --reps 3 --ranks 1 20 --out-dir "$RUNNER_TEMP"
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color postgres | tail -n 200
