@@ -33,6 +33,7 @@ make up         # PostgreSQL 16 + adm_lab + t11 schema (first start: 1-3 min)
 make check      # course env check -> "OK: your environment is ready"
 make load       # encrypt customers.country into t11.customers_rnd / _det
 make t11-check  # what the server sees: distinct ciphertexts, histogram, index plan
+make demo       # J2 prototype: frequency attack (RND vs DET, uniform vs skewed) -> % rows recovered
 make test       # unit tests
 ```
 
