@@ -63,7 +63,7 @@ Owned paths:
 
 ### Step 1 — baseline and experiment repair
 
-- Review and merge the existing baseline PRs in the agreed order.
+- Record the proposal result and review each baseline PR on its own merits.
 - Take ownership of the frequency-attack code from PR #3.
 - Change repeated runs to use newly sampled datasets, not only fresh keys.
 - Add parameters for sample seed, domain size `K`, Zipf skew `s`, and row count.
@@ -152,7 +152,8 @@ Owned paths:
 
 ### Step 1 — stabilize existing baselines
 
-- Help merge PR #3 before PR #4 because PR #4 is stacked on PR #3.
+- Open a benchmark-only PR from `main` using a standalone synthetic fixture. Link PR #4 for context
+  and carry over the prediction and results in separate commits in that order. Track this in #8.
 - Add a plaintext `text` baseline so index-size comparisons are fair; retain `char(2)` only as a
   documented PostgreSQL type effect.
 - Keep the existing DET/RND cost results reproducible.
@@ -195,9 +196,10 @@ reimplement another member's production code.
 
 Existing work:
 
-1. Update and merge PR #2 (proposal corrections).
-2. Review and merge PR #3 (frequency-attack baseline).
-3. Retarget and merge PR #4 after PR #3 (cost baseline).
+1. PR #2 is merged. It contains the corrected proposal and rebuilt PDF.
+2. The benchmark can proceed in its own PR from `main`, tracked in #8. PR #4 stays as a reference
+   for the original benchmark and its results.
+3. Review PR #3 separately. The benchmark PR has no dependency on it.
 
 New work:
 
