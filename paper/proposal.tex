@@ -47,14 +47,15 @@ We checked that PostgreSQL already hands over the histogram: after \texttt{ANALY
 even need to scan the table. For the randomly encrypted column it only reports ``all distinct''.
 
 \section{Our idea}
-Random encryption (RND) hides everything but makes the index useless; DET keeps the index but leaks
-the histogram. We keep the column \emph{randomly} encrypted (AES-GCM) and add a faint, tunable
+Random encryption (RND) hides equality between ciphertexts, so direct indexed equality lookups
+are unavailable. DET supports these lookups but leaks the histogram. We keep the column
+\emph{randomly} encrypted (AES-GCM) and add a tunable
 signal for the index: a keyed tag $t = \mathrm{HMAC}_k(v)$ truncated to $b$ bits, indexed with a
 B-tree. A lookup computes the tag on the client, uses the index on $t$, then decrypts the rows and
 drops the false positives. With small $b$, several values share a tag and the server only sees
-merged frequencies. Stretch: randomized tags (correct with probability $p$, random otherwise) to blur
-the counts further. A signal the index can use is a signal the attacker can see, so we do not
-claim zero leakage: we measure the trade-off between leakage and index usefulness.
+merged frequencies. This resembles partition-based indexing~[3]. Frequency smoothing~[4] is
+related work on reducing frequency leakage. As a stretch goal, we may randomize tags to blur
+bucket counts. We measure the trade-off between leakage and index usefulness.
 
 \section{Hypotheses (they can be wrong)}
 \begin{itemize}
@@ -72,8 +73,9 @@ claim zero leakage: we measure the trade-off between leakage and index usefulnes
 \textbf{Data:} \texttt{adm\_lab.customers} (10,000 rows) and a skewed variant (\texttt{country} drawn
 from a Zipf-like distribution over $K$ countries; $K$ and the skew are parameters).
 \textbf{Schemes:} plaintext, RND, DET, TAG$_b$ for $b = 1\ldots8$ (TAG$_{b,p}$ as stretch).
-\textbf{Attack:} \% of rows and \% of distinct values recovered; 20 runs with fresh keys, median and
-spread. \textbf{Cost:} lookup latency (cold and warm buffer pool), index size, rows fetched and
+\textbf{Attack:} \% of rows and \% of distinct values recovered. For skewed data, report the
+median and spread across 20 independently drawn samples.
+\textbf{Cost:} lookup latency (cold and warm buffer pool), index size, rows fetched and
 decrypted per lookup (false positives), planner choice (\texttt{EXPLAIN}), load time.
 Every prediction is committed to git before its run.
 
@@ -81,11 +83,11 @@ Every prediction is committed to git before its run.
 \textbf{Must:} DET baseline and its attack, TAG$_b$ without noise, all cost measurements.
 \textbf{Stretch:} noisy tags, and an attack that estimates the true counts through the noise.
 \textbf{If time:} access-pattern attacks (which rows each query returns).
-\textbf{Running now:} PostgreSQL 16 in Docker with \texttt{adm\_lab}; RND and DET tables encrypted
-client-side; \texttt{make t11-check} shows 10,000 vs.\ 5 distinct ciphertexts and the B-tree in use;
-CI runs the full setup and tests on every change.
-\textbf{Next:} skewed data and frequency attack (Tue), TAG$_b$ (Wed), full run (Wed--Thu), paper and
-slides (Thu).
+\textbf{Running now:} PostgreSQL 16 in Docker with \texttt{adm\_lab}, client-side RND and DET, and
+CI checks. In the baseline experiment, recovery on one skewed sample was 92.24\% for DET and
+27.47\% for RND, equal to the largest-class baseline for RND.
+\textbf{Next:} repeat on independent samples, implement TAG$_b$, compare lookup costs, and prepare
+the paper and slides.
 
 \section*{References}
 {\small
