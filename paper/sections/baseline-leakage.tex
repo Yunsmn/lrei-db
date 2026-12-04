@@ -53,7 +53,9 @@ buckets at 8 bits (Figure~\ref{fig:tag-grouping}).
     \label{fig:tag-grouping}
 \end{figure}
 
-These counts describe how tags group values. Estimating plaintext recovery and
-variation across keys requires separate measurements. In a separate
-functional experiment, all 90 run-and-tag-size combinations had zero lookup
-false negatives. That result measures lookup correctness on the tested rows.
+\paragraph{Variation across runs.}
+The functional experiment changed the key and skewed sample in each of ten runs.
+The share of distinct country values in mixed buckets was 95--100\% at 2 bits,
+60--90\% at 4 bits, and 0--10\% at 8 bits. These counts describe grouping.
+Estimating plaintext recovery requires separate measurements. All 90
+run-and-tag-size combinations had zero lookup false negatives.
