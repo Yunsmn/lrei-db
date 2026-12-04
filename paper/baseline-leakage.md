@@ -1,7 +1,7 @@
 # Baseline leakage and limits
 
 The [LaTeX section](sections/baseline-leakage.tex) is ready to include in the paper.
-Load \`graphicx\` and \`booktabs\`, and include the directory containing the
+Load `graphicx` and `booktabs`, and include the directory containing the
 TAG grouping figure in the graphics search path.
 
 The experiment uses synthetic customer records in a local PostgreSQL database. Under the threat
@@ -39,11 +39,11 @@ Sources: [experiment 01 data](../results/01_frequency_attack.csv) and
 
 ## What the tagged lookup measurements establish
 
-The functional experiment reports tag buckets, the number of values alone in a bucket, and lookup
-correctness. With 20 possible country values and ten runs per tag size, an average of 74% of the
-distinct country values shared a bucket at four bits. At eight bits, the average was 4%. These
-percentages count country values equally. They show how often the tag groups different values and
-do not quantify how many customer rows keep their country private.
+The functional experiment reports tag buckets and lookup correctness over ten runs per tag size,
+with a fresh key and skewed sample per run. All 20 country values appeared in every run. The
+share of distinct values in mixed-country buckets was 95% to 100% at two bits, 60% to 90% at four
+bits, and 0% to 10% at eight bits. The averages were 99.5%, 74%, and 4%, respectively. These
+percentages give every country value equal weight. The audit below reports the share of rows.
 
 No false negatives were observed across the 90 run-and-tag-size combinations in the functional
 results. That result concerns lookup correctness on the tested rows. The experiment leaves
