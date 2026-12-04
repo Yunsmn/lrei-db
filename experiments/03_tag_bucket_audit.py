@@ -81,7 +81,9 @@ def main() -> int:
         rows = list(measurements(args))
     except ValueError as exc:
         parser.error(str(exc))
-    output = args.out.open("w", encoding="utf-8", newline="") if args.out else nullcontext(sys.stdout)
+    output = (
+        args.out.open("w", encoding="utf-8", newline="") if args.out else nullcontext(sys.stdout)
+    )
     with output as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
