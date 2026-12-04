@@ -1,5 +1,9 @@
 # Baseline leakage and limits
 
+The [LaTeX section](sections/baseline-leakage.tex) is ready to include in the paper.
+Load \`graphicx\` and \`booktabs\`, and include the directory containing the
+TAG grouping figure in the graphics search path.
+
 The experiment uses synthetic customer records in a local PostgreSQL database. Under the threat
 model in the [proposal](proposal.tex), the observer can see the server-side ciphertexts, indexes,
 and planner statistics. Encryption keys remain on the client. The experiment assumes the observer
