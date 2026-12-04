@@ -49,5 +49,55 @@ char(2) / DET ≈ 2 / 2 / 2 ms, rank 20 ≈ 1 / 1 / 1 ms (Windows host floor); p
 everywhere except RND; 0 failed row checks.
 
 ## Result (added after the run, separate commit)
-Measured:
+Measured: `make cost` (full run, 1 min 20 s), local Docker on the Windows host, raw data in
+`results/02_cost.csv` and `results/02_cost_sizes.csv`. These files replace the first run's; that
+run's raw data stays in git at commit 4eddb28.
+
+| scheme | table | index | load |
+|---|---|---|---|
+| plaintext `text` | 552 kB | **112 kB** | 129 ms |
+| plaintext `char(2)` | 552 kB | 280 kB | 127 ms |
+| deterministic | 712 kB | **104 kB** | 133 ms |
+| random | 864 kB | none | 140 ms |
+
+| value (rank) | text / char(2) / DET / RND: server ms (one EXPLAIN) | warm e2e median ms | cold buffer reads |
+|---|---|---|---|
+| MA (#1, 27.5%) | 0.88 / 2.04 / 0.86 / 3.14 | 4.41 / 7.28 / 4.35 / 84.1 | 68 / 73 / 88 / 103 |
+| FR (#2, 14.2%) | 0.62 / 0.76 / 1.09 / 2.27 | 4.11 / 4.25 / 4.48 / 87.3 | 67 / 69 / 87 / 103 |
+| DE (#5, 5.5%) | 0.35 / 0.62 / 0.39 / 1.74 | 4.30 / 3.21 / 3.24 / 46.9 | 66 / 67 / 86 / 103 |
+| PT (#10, 2.9%) | 0.24 / 0.42 / 0.42 / 3.26 | 3.35 / 3.48 / 4.03 / 82.9 | 66 / 66 / 83 / 103 |
+| NG (#20, 1.5%) | 0.15 / 0.47 / 0.38 / 2.46 | 2.27 / 3.15 / 5.10 / 84.1 | 62 / 62 / 72 / 103 |
+
+Plans: Bitmap Heap Scan > Bitmap Index Scan for text, char(2) and DET at every rank; Seq Scan
+for RND. All 20 cold lookups returned exactly `matching_rows` ids (the new check).
+
 Right or wrong, and why:
+1. **Index size: right.** text 112 kB and char(2) 280 kB, as in the quick run; DET 104 kB,
+   inside the predicted 100-130 kB (128 kB in the quick run with another key). DET / text =
+   0.93, just under our "1.0-1.2×": with deduplication on both, the index size comes from the
+   page splits (which depend on the key's ciphertext order), not from the 16-byte longer key.
+   **Conclusion for the paper: a deterministic index costs about the same as a plaintext
+   `text` index (0.9-1.1×).** The 2.7× gap of the first run was the `char(2)` type, not
+   encryption.
+2. **Table size: right.** text = char(2) = 552 kB.
+3. **Plans: right.** Same plan for the three indexed schemes at every rank.
+4. **Warm latency: wrong, two ways.**
+   - *The host was 2-4× slower than in the first run* (2026-12-03): RND 47-87 ms instead of
+     18-20 ms, the fastest lookup 2.3 ms instead of 0.9 ms, with medians moving by up to 3 ms
+     between neighbouring rows (char(2) MA has a 42 ms max). The machine was running other
+     background load; we did not control it. So end-to-end medians **cannot separate text,
+     char(2) and DET on this run**, and our ±0.3 ms claim is not supported here. RND / DET is
+     14-21× (first run: 9-16×), the same order of magnitude, but noisier.
+   - *text is faster than char(2) on the server, at every rank:* 0.15-0.88 ms vs 0.42-2.04 ms.
+     We predicted no difference. Without deduplication, the char(2) bitmap index scan walks one
+     index tuple per row (2,747 at MA) instead of one posting list per value, and `bpchar`
+     equality also strips trailing spaces on each comparison. Caveat: each server time is a
+     single EXPLAIN ANALYZE, so this is a consistent direction, not a measured size of effect.
+5. **Cold: right.** 0 failed row checks. text reads 0-5 fewer pages than char(2) (68 vs 73 at
+   MA, equal at PT and NG), as predicted: same heap pages, fewer index pages.
+6. **Run time: right** (1 min 20 s for the full run; CI uses `--quick`).
+
+**Threats to validity (added to the paper's list):** end-to-end latency on a shared Windows
+laptop varies 2-4× between days, so latency claims must come from runs made back to back in one
+session, or from server time. For the TAG_b benchmark we will run all schemes in the same
+session and report server time next to end-to-end time.

@@ -1,4 +1,5 @@
-experiment,scheme,table_bytes,index_bytes,load_ms
-02_cost,plaintext,565248,286720,57.7
-02_cost,deterministic,729088,106496,68.1
-02_cost,random,884736,0,62.9
+experiment,scheme,tag_bits,table_bytes,index_bytes,load_ms
+02_cost,plaintext_text,,565248,114688,128.5
+02_cost,plaintext_char2,,565248,286720,126.9
+02_cost,deterministic,,729088,106496,133.4
+02_cost,random,,884736,0,140.0
