@@ -32,6 +32,7 @@ def test_large_finite_skew_stays_sampleable():
         ({"k": 0}, "k must be in"),
         ({"rows": 0}, "rows must be positive"),
         ({"runs": 0}, "runs must be positive"),
+        ({"seed": -1}, "seed must be nonnegative"),
         ({"skew": -1.0}, "skew must be finite and nonnegative"),
         ({"skew": float("nan")}, "skew must be finite and nonnegative"),
     ],

@@ -45,6 +45,8 @@ def sample_datasets(
         raise ValueError("rows must be positive")
     if runs < 1:
         raise ValueError("runs must be positive")
+    if seed < 0:
+        raise ValueError("seed must be nonnegative")
     if not math.isfinite(skew) or skew < 0:
         raise ValueError("skew must be finite and nonnegative")
     pmf = zipf_pmf(k, skew)
