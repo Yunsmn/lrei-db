@@ -34,6 +34,7 @@ make check      # course env check -> "OK: your environment is ready"
 make load       # encrypt customers.country into t11.customers_rnd / _det
 make t11-check  # what the server sees: distinct ciphertexts, histogram, index plan
 make demo       # J2 prototype: frequency attack (RND vs DET, uniform vs skewed) -> % rows recovered
+uv run python -m t11.demo --pause   # presentation demo: storage, pg_stats, attack, tag search
 make test       # unit tests
 ```
 
