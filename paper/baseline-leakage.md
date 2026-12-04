@@ -48,6 +48,13 @@ plaintext recovery from tags unmeasured.
 Sources: [experiment 04 data](../results/04_tag_functional.csv) and
 [functional experiment notes](../predictions/04-tag-functional.md).
 
+The [fixed-key audit in PR #12](https://github.com/Yunsmn/lrei-db/pull/12) varied the data while
+holding the public test key fixed. Across 20 samples per distribution, all observed 2-bit buckets
+contained multiple country values. At 8 bits, 18 of 20 values had their own bucket. About 89% to
+91% of uniform rows and 88% to 89% of skewed rows fell in those single-value buckets. These are
+row shares under one fixture key. They show how sample frequencies affect the weight of the
+groups; estimates across keys and estimates of plaintext recovery would require other evidence.
+
 ## Future work
 
 Padding tag buckets with dummy records could make their visible sizes less informative if the
