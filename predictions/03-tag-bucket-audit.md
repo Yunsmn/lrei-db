@@ -37,3 +37,6 @@ tracked the 90% value share within one percentage point. The Zipf draws gave the
 different row weight, even though its membership stayed fixed. This experiment describes the
 grouping for one public fixture key. Estimating variability across keys would need a separate
 design. None of these counts measure how many customer values an observer can recover.
+
+[Figure for the paper](../paper/figures/03-tag-grouping.png). Recreate it with
+`uv run --locked python experiments/03_tag_bucket_figure.py`.
