@@ -22,5 +22,18 @@ be within two percentage points of the percentage of distinct values in those bu
 
 ## Result
 
-Measured:
-Right or wrong, and why:
+Measured: [80 paired records](../results/03_tag_bucket_audit.csv). Replay reproduced the same CSV.
+
+| Distribution | Tag bits | Distinct buckets | Singleton values | Rows in singleton buckets, range |
+|---|---:|---:|---:|---:|
+| Uniform | 2 | 4 | 0 of 20 | 0% |
+| Uniform | 8 | 19 | 18 of 20 | 89.41% to 90.79% |
+| Zipf, exponent 1 | 2 | 4 | 0 of 20 | 0% |
+| Zipf, exponent 1 | 8 | 19 | 18 of 20 | 88.25% to 89.41% |
+
+Right or wrong, and why: both singleton predictions held. All 20 values appeared in every sample,
+so the same fixture key gave the same grouping for each tag size. The uniform 8-bit row share
+tracked the 90% value share within one percentage point. The Zipf draws gave the shared bucket a
+different row weight, even though its membership stayed fixed. This experiment describes the
+grouping for one public fixture key. Estimating variability across keys would need a separate
+design. None of these counts measure how many customer values an observer can recover.
