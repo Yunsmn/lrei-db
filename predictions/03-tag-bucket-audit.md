@@ -38,5 +38,14 @@ different row weight, even though its membership stayed fixed. This experiment d
 grouping for one public fixture key. Estimating variability across keys would need a separate
 design. None of these counts measure how many customer values an observer can recover.
 
-[Figure for the paper](../paper/figures/03-tag-grouping.png). Recreate it with
-`uv run --locked python experiments/03_tag_bucket_figure.py`.
+From the repository root, replay the measurements and compare the output with the committed CSV:
+
+```sh
+uv run --locked python experiments/03_tag_bucket_audit.py --bits 2 8 --skews 0 1 --k 20 --rows 10000 --runs 20 --seed 1
+```
+
+Recreate the [paper figure](../paper/figures/03-tag-grouping.png) from the committed CSV:
+
+```sh
+uv run --locked python experiments/03_tag_bucket_figure.py --out tag-grouping-replay.png
+```
