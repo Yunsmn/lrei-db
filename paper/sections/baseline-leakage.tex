@@ -1,0 +1,61 @@
+% Requires booktabs and graphicx. Include paper/figures in the graphic search
+% path so the figure generated in PR #12 is available.
+\section{Baseline and TAG results}
+\label{sec:baseline-leakage}
+
+\paragraph{Setup.}
+We use synthetic customer records. The observer knows the distribution of the
+tested attribute and sees the server's ciphertexts, indexes, and statistics.
+Encryption keys stay on the client.
+
+\paragraph{Encryption baselines.}
+Table~\ref{tab:baseline-recovery} reports the share of rows recovered in two
+10,000-row samples. The near-uniform sample has five values. The skewed sample
+has 20 values drawn from a Zipf distribution with exponent~1. The largest-class
+reference is the share of rows in the most common class. RND and DET denote
+randomized and deterministic encryption, respectively.
+
+\begin{table}[ht]
+    \centering
+    \caption{Observed row recovery on the fixed samples.}
+    \label{tab:baseline-recovery}
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Sample & RND & DET & Largest class \\
+        \midrule
+        Near-uniform & 20.04\% & 20.78\% & 20.78\% \\
+        Zipf         & 27.47\% & 92.24\% & 27.47\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+On the skewed sample, deterministic encryption preserved equality and frequency
+patterns, and observed recovery exceeded the largest-class reference by
+64.77 percentage points. It matched that reference on the near-uniform sample.
+The randomized condition mapped no distinct values. Its row scores came from
+a default guess. Five fresh keys gave identical scores on the same samples,
+so these results establish repeatability for those rows. Measuring variation
+across datasets requires new samples.
+
+\paragraph{TAG grouping.}
+The follow-up audit drew 20 samples per distribution and held the public
+test key fixed. At 2 bits, every observed bucket contained multiple country
+values. At 8 bits, 18 of 20 values had a bucket to themselves. On average,
+90.1\% of uniform rows and 88.8\% of skewed rows fell in these single-country
+buckets at 8 bits (Figure~\ref{fig:tag-grouping}).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{03-tag-grouping.png}
+    \caption{Share of synthetic rows in single-country buckets with one public
+      fixture key. Points are means across 20 samples per distribution. Bars show
+      the observed range.}
+    \label{fig:tag-grouping}
+\end{figure}
+
+\paragraph{Variation across runs.}
+The functional experiment changed the key and skewed sample in each of ten runs.
+The share of distinct country values in mixed buckets was 95--100\% at 2 bits,
+60--90\% at 4 bits, and 0--10\% at 8 bits. These counts describe grouping.
+Estimating plaintext recovery requires separate measurements. All 90
+run-and-tag-size combinations had zero lookup false negatives.
