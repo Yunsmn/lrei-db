@@ -1,0 +1,87 @@
+% Defense design (Younes). Requires booktabs. Citation keys are in paper/refs.bib.
+\section{Defense: TAG$_b$ and padded tag groups}
+\label{sec:defense}
+
+\paragraph{Idea.}
+DET keeps the index usable because equal values give equal ciphertexts, and
+that is exactly what the frequency attack ranks. TAG$_b$ splits the two jobs.
+The value is stored with AES-256-GCM and a fresh nonce, so the ciphertext
+column says nothing. Next to it the client stores a short tag: the first $b$
+bits of HMAC-SHA256$(k_{tag}, v)$. Keys are derived from one master key with
+HKDF, separately from the RND and DET keys. PostgreSQL indexes the tag with an
+ordinary B-tree. A search for \texttt{MA} sends only $tag(\texttt{MA})$; the
+server returns every row with that tag, and the client decrypts them and drops
+the rows of other countries. There are no false negatives, since every row
+holding $v$ carries $tag(v)$. The idea of a non-injective index that the client
+filters goes back to Damiani et al.~\cite{damiani2003}.
+
+\paragraph{What $b$ trades.}
+With $2^b$ tags for 20 countries, several countries share a tag and the server
+only sees their merged counts. Over ten keys and samples, $b=2$ gave 4 tags and
+no country alone, but 83\% of the rows a lookup returns are thrown away. At
+$b=8$, 19.2 of 20 countries were alone in their tag (a DET histogram again) and
+only 4\% of rows were wasted. Merging is the protection, so a short tag is
+safer and slower.
+
+\paragraph{Why merging is not enough.}
+Group sizes are still visible, in the table and in \texttt{pg\_stats}. A
+frequency attack on the tag counts (A1) recovers 31\% of rows at $b=2$ and 79\%
+at $b=8$ (chance: 28\%). An insert attacker (A3) who adds one row per country
+and watches which tag count grows learns the whole grouping: 51\% at $b=2$,
+99\% at $b=8$ (Table~\ref{tab:padding}). Record-injection attacks of this kind
+are known for encrypted relational databases~\cite{abdelraheem2017}.
+
+\paragraph{Padded tag groups.}
+We pad each tag \emph{group}, not each country, to the size of the largest
+group with decoy rows. A decoy encrypts a reserved two-letter value, so its
+ciphertext has the same length as a real one, and its tag is set to the group it
+pads. Rows are shuffled before loading. On insert of $v$, the client overwrites
+a decoy of $v$'s group if one is left; otherwise it inserts $v$ and adds one
+decoy to every other group. Counts therefore move by zero, or by one in every
+group. Lookups are unchanged: decoys never decrypt to a country and are dropped
+with the false positives. Grouping values with a keyed function and padding
+within groups is close to Cui et al.~\cite{cui2019}, and equal-size buckets with
+fake-record replacement on insert are close to Veil~\cite{veil2023}. We do not
+claim a new scheme; we build it inside an unmodified PostgreSQL and measure it
+there.
+
+\paragraph{Row versions.}
+Overwriting a decoy is an \texttt{UPDATE}, and MVCC gives the new row version a
+fresh \texttt{xmin}. An attacker who reads system columns sees which group was
+written. With \emph{rewrite}, every insert also re-encrypts one row in every
+other group, so each insert writes one row per group whatever the value.
+
+\begin{table}[t]
+    \centering
+    \caption{Experiment 05: rows recovered by each attacker, storage, and rows
+      returned per lookup (means of 10 keys and samples, 10,000 real rows).
+      Chance is 28\%.}
+    \label{tab:padding}
+    \begin{tabular}{@{}llrrrrr@{}}
+        \toprule
+        $b$ & Scheme & Rows & A1 & A3 & A3$_{xmin}$ & Lookup \\
+        \midrule
+        2 & TAG          & 1.00$\times$ & 31\% & 51\% & 51\% & 2,798 \\
+        2 & pad          & 1.85$\times$ & 11\% & 11\% & 30\% & 4,636 \\
+        2 & pad+rewrite  & 1.85$\times$ & 11\% & 11\% & 11\% & 4,636 \\
+        4 & TAG          & 1.00$\times$ & 45\% & 77\% & 77\% & 1,113 \\
+        4 & pad+rewrite  & 5.48$\times$ &  6\% &  6\% &  6\% & 3,427 \\
+        8 & TAG          & 1.00$\times$ & 79\% & 99\% & 99\% &   535 \\
+        8 & pad+rewrite$^*$ & 5.45$\times$ & 6\% & 6\% & 6\% & 2,824 \\
+        \bottomrule
+    \end{tabular}\\[2pt]
+    {\footnotesize $^*$only the occupied groups are padded at $b=8$.}
+\end{table}
+
+\paragraph{Results.}
+Padding with rewrite takes all three attackers below chance at every $b$
+(Table~\ref{tab:padding}). With equal counts, rank matching is a random guess,
+and the best an attacker can do is to ignore the tags and guess the most common
+country. Padding without rewrite still leaks the group through row versions
+(30\% at $b=2$, 71\% at $b=8$). The cost does not fall with $b$: every lookup
+now returns a whole padded group, about as many rows as a search for the most
+common country, and padding all $2^b$ groups costs 1.85$\times$ storage at
+$b=2$ but 10.6$\times$ at $b=5$. Since the security now comes from the padding
+and not from $b$, we recommend padded TAG$_2$ with rewrite: 1.85$\times$
+storage and 1.7$\times$ the rows per lookup of plain TAG$_2$. Over 150 tables
+there were no false negatives and no decoy was returned.
