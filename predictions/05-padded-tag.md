@@ -56,3 +56,71 @@ Where we expect to be wrong: the A1 values for `tag` (no formula, just a guess),
 of storage at b = 3-5, which depends on which countries share the largest group.
 
 ## Result (added after the run, separate commit)
+Measured: `make pad`, 10 runs, raw data in `results/05_padded_tag.csv` (1 min 27 s). Means over
+runs; chance (always guess MA) = 28.1% on these samples.
+
+**A first run found a bug in my loader, so this is the second run.** The first run (same
+script, commit df129f0) gave the same picture, but while reading it I saw that `COPY` wrote the
+real rows first and the decoys after, grouped by tag. Ids were shuffled, the physical order was
+not: the first 10,000 rows in `ctid` order were 100% real, so a snapshot attacker reading the
+heap in order could drop the decoys and undo the padding. Fixed in a5fc50a (rows are shuffled
+before `COPY`, a test checks it) and the script now reports `real_in_first_n_pct`. We did not
+predict this leak. It is the same kind as the MVCC one: the storage engine keeps information
+the SQL view hides.
+
+| b | variant | rows ×  | real in first N (heap) | A1 | A3 count | A3 xmin | rows per lookup |
+|---|---|---|---|---|---|---|---|
+| 2 | tag | 1.00 | 100% | 31.3% | 51.3% | 51.3% | 2,798 |
+| 2 | pad | 1.85 | 55.1% | 10.7% | 10.7% | 29.6% | 4,636 |
+| 2 | pad_rewrite | 1.85 | 55.1% | 10.7% | 10.7% | 10.7% | 4,636 |
+| 3 | tag | 1.00 | 100% | 40.4% | 65.8% | 65.8% | 1,734 |
+| 3 | pad | 3.09 | 34.0% | 9.8% | 9.8% | 46.3% | 3,864 |
+| 3 | pad_rewrite | 3.09 | 34.0% | 5.2% | 5.2% | 5.2% | 3,864 |
+| 4 | tag | 1.00 | 100% | 45.3% | 77.3% | 77.3% | 1,113 |
+| 4 | pad | 5.48 | 18.9% | 6.7% | 6.7% | 49.9% | 3,427 |
+| 4 | pad_rewrite | 5.48 | 18.9% | 5.5% | 5.5% | 5.5% | 3,427 |
+| 5 | tag | 1.00 | 100% | 55.3% | 85.6% | 85.6% | 834 |
+| 5 | pad | 10.64 | 9.7% | 12.8% | 12.8% | 68.9% | 3,328 |
+| 5 | pad_rewrite | 10.64 | 9.7% | 7.5% | 7.5% | 7.5% | 3,328 |
+| 8 | tag | 1.00 | 100% | 79.2% | 98.6% | 98.6% | 535 |
+| 8 | pad (occupied groups) | 5.45 | 18.5% | 3.6% | 3.6% | 70.7% | 2,824 |
+| 8 | pad_rewrite (occupied) | 5.45 | 18.5% | 5.8% | 5.8% | 5.8% | 2,824 |
+
+Storage, mean [min-max] over the 10 keys: all groups 1.85× [1.43-2.40] at b = 2, 3.09×
+[2.31-4.80] at b = 3, 5.48× [4.38-6.88] at b = 4, 10.6× [8.8-13.8] at b = 5; occupied groups
+only 1.85×, 2.84×, 3.88×, 4.94×, and 5.45× [5.12-5.98] at b = 8. Table 1.0 MB unpadded vs
+1.6 MB (b = 2) to 8.0 MB (b = 5); tag index 93 kB vs 147 kB (b = 2). `pg_stats` kept a full MCV
+list in every run (all 2^b groups visible to A1 with no scan). 0 false negatives and 0 decoys
+returned over all 150 tables.
+
+Right or wrong, and why:
+1. **A1 on `pad`: right, below chance at every b** (3.6-12.8% vs 28.1%). With equal counts the
+   rank matching is a random guess. **b = 5 is higher than our 3%:** with 32 groups and 20
+   countries, 12 groups get no country, and when MA's group is one of them (12/32 of the
+   time) the attacker's fallback "guess MA" gets MA's rows: 0.375 × 27.8% ≈ 10%. That is the
+   fallback rule, not a leak, and it is still below chance. Single runs vary a lot (0% to 44% at
+   b = 2), because one lucky match of MA is worth 28 points. `pad` and `pad_rewrite` differ
+   slightly at b = 3-5 because ANALYZE samples 30,000 rows, so the equal counts get small
+   random differences that change the ranking.
+2. **A1 on `tag`: roughly right at low b, too high at high b.** 31 / 40 / 45 / 55 / 79% vs our
+   33 / 40 / 50 / 60 / 85-90%. Rank matching on tags is weaker than we thought when several
+   countries of similar size share tags: a tag's count is the sum of its countries, so the
+   ranking of tags and countries often disagrees.
+3. **A3_count: right.** `tag` 51 / 66 / 77 / 86 / 99%, as Youssef's estimates in #11. On
+   `pad`, the inserts add nothing to A1: identical numbers.
+4. **A3_xmin on `pad`: right, padding alone fails against row versions.** 30 / 46 / 50 / 69 /
+   71%, close to our 25-30 / - / 50 / - / 70%: about `tag`'s A3 minus the largest group, as
+   predicted. **With `pad_rewrite` it goes back to the A1 level** (5-11%).
+5. **Storage: right shape, a bit higher than our guesses** (1.85 / 3.09 / 5.48 / 10.6× vs
+   1.8 / 2.7 / 4.8 / 9×). The largest group is bigger than MA alone more often than we assumed.
+   Padding all 2^b groups stops making sense from b = 4; padding only the occupied groups
+   stays near 5.5× (close to per-country padding, 5.6×) and shows how many groups are in use.
+6. **Lookup cost: right.** `pad` returns 4,636 rows at b = 2 down to 2,824 at b = 8, about the
+   largest group, so every search costs as much as a search for MA, whatever b.
+7. **Correctness: right.** 0 false negatives, 0 decoys returned.
+
+**Conclusion for the paper.** Padded TAG_b with rewrite at **b = 2** is the useful point: it
+takes A1 and both insert attackers below chance for 1.85× storage and about 1.7× the rows per
+lookup of unpadded TAG_2. Larger b only makes padding more expensive, and the security comes
+from the padding, not from b. What padding does not hide: the search pattern, probing by
+repeated inserts, and any storage detail we have not checked (as the heap order showed).
