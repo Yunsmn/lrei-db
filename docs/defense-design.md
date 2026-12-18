@@ -1,7 +1,7 @@
 # Defense design: tags, decoys, and tags + padding (for discussion)
 
-Author: Younes (defender). Status: **proposal, I want your opinion before we commit to it.**
-The questions for you are at the end (section 6).
+Author: Younes (defender). Status: **padded tag groups are implemented and measured in #20
+(experiment 05)**; the paper text is in #21. This page keeps the design discussion.
 
 ## 1. Who the attacker is, exactly
 
@@ -34,8 +34,9 @@ Tags from `tests/vectors/tag_v1.json` (fixed test key), b = 2. Three inserts, `M
 
 **A3 against TAG_b:** inserting `MA` reveals `MA`'s *tag*, which is shared. The best guess in
 each tag is its most common country. With this key and our Zipf data, that recovers about
-**43% of rows at b = 2 and 72% at b = 4** (against 100% for DET and 27.8% chance). These are
-hand calculations for this one key; experiment 03 should measure it over many keys.
+**43% of rows at b = 2 and 72% at b = 4** (against 100% for DET and 27.8% chance). This key is
+better than average: over 300 random keys Youssef found about 51% and 79%, and experiment 05
+measured 51% and 77% over 10 keys.
 
 ## 3. The decoy idea: keep every count equal
 
@@ -66,8 +67,9 @@ Same rule, at tag-group level: **every tag group keeps the same number of rows.*
 
 - **Against A1:** all groups are equal, so a frequency attack on tags has nothing to rank.
 - **Against A3 (count-level):** inserting `MA` no longer reveals `MA`'s group, so A3 drops to chance.
-- **Storage:** groups already merge countries, so padding costs roughly **1.5-2× at b = 2**
-  instead of 5.6×.
+- **Storage:** groups already merge countries, so padding costs about **1.8× on average at
+  b = 2, 2.3× with our test key** (estimates in #11), instead of 5.6×. It grows with b (about
+  2.7× at b = 3 and 3.7× at b = 4 over random keys). Measured in experiment 05: 1.85× at b = 2.
 - **Still not hidden (limitations):** row-level rewrites unless every insert touches one row per
   group, probing (rate limit), search patterns, decoys in aggregates.
 
@@ -82,7 +84,7 @@ come from a summary of the paper, not its exact text.
 | Damiani, De Capitani di Vimercati, Jajodia, Paraboschi, Samarati. *Balancing confidentiality and efficiency in untrusted relational DBMSs.* ACM CCS 2003 | non-injective hash index: several values share an entry, client filters | the tag idea |
 | Cui, Song, Asghar, Galbraith, Russello. *Privacy-preserving searchable databases with controllable leakage* (arXiv 1909.11624; extends P-McDb, IEEE CLOUD 2017) | groups values with a PRF (*the low *b* bits of a keyed hash), pads elements **within** each group to the same count; new dummies on insert | **tags + padding**, very close; custom C system, multi-cloud, DET with blinding |
 | Han, Chakraborty, Goodrich, Mehrotra, Sharma. *Veil: a storage and communication efficient volume-hiding algorithm* (arXiv 2310.12491; *SIGMOD 2024) | maps keys to random equal-size buckets, pads with fake records; *an insert **replaces a fake record** in the bucket, else goes to a stash | **equal-size groups + my replace-a-decoy rule**; custom multimap, unkeyed hash*, no injection attacker |
-| Papadimitriou et al. *Seabed: private big data analytics.* OSDI 2016 | pads DET columns with fake entries so frequencies are equal | per-value decoys |
+| Papadimitriou et al. *Big Data Analytics over Encrypted Datasets with Seabed.* OSDI 2016 | pads DET columns with fake entries so frequencies are equal | per-value decoys |
 | Vo, Yuan, Sun, Liu, Nepal, Wang. *ShieldDB: an encrypted document database with padding countermeasures.* IEEE TKDE 2021 | groups keywords by frequency, pads within groups; RocksDB | padding by groups, documents not SQL |
 | Abdelraheem, Andersson, Gehrmann. *Searchable encrypted relational databases: risks and countermeasures.* DPM 2017 | **record-injection** attacks on encrypted relational DBs | **our A3 attacker** |
 | Grubbs, Ristenpart, Shmatikov. *Why your encrypted database is not secure.* HotOS 2017 | logs, caches and row-level changes leak far more than a snapshot | our A2 and the row-level crack |
