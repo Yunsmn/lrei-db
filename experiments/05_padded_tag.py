@@ -59,7 +59,8 @@ FIELDS = [
     "experiment", "run", "seed", "k", "s", "rows", "tag_bits", "variant", "groups_padded",
     "total_rows", "overhead", "overhead_all", "overhead_occupied", "table_bytes", "index_bytes",
     "real_in_first_n_pct", "visible_groups", "a1_source", "a1_recovered_pct",
-    "a3_count_recovered_pct", "a3_xmin_recovered_pct", "chance_pct", "mean_candidates", "false_negatives", "decoys_returned",
+    "a3_count_recovered_pct", "a3_xmin_recovered_pct", "chance_pct", "mean_candidates",
+    "false_negatives", "decoys_returned",
 ]  # fmt: skip
 
 
@@ -177,8 +178,8 @@ def run_variant(conn, variant, cipher, truth, aux, groups_mode, seed) -> dict:
 
 def print_summary(rows: list[dict], bits_list: list[int]) -> None:
     print(
-        f"{'b':>3} {'variant':<12} {'overhead':>9} {'real 1st':>8} {'A1':>7} {'A3 count':>9} {'A3 xmin':>8} "
-        f"{'cand.':>7} {'FN':>3} {'decoys':>6}"
+        f"{'b':>3} {'variant':<12} {'overhead':>9} {'real 1st':>8} {'A1':>7} {'A3 count':>9} "
+        f"{'A3 xmin':>8} {'cand.':>7} {'FN':>3} {'decoys':>6}"
     )
     for bits in bits_list:
         for variant in VARIANTS:
