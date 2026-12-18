@@ -1,7 +1,20 @@
-# Team plan: DRAFT, to discuss together
+# Team plan
 
-> Status: **proposal from Younes, not agreed yet.** Comment, push back, edit. We fix roles and
-> scope together before the J2 checkpoint (Mon 30 Nov).
+> Status (18 Dec): roles below are the ones we work with. Final deadline: 4-page paper + repo,
+> **19 Dec at midnight**. Decisions on shared matters (scope, threat model, metrics, shared
+> interfaces) need 3 of 4 of us. The defense design (tag size, padding) is the defender's call.
+
+## 0. Who does what (current)
+
+| Member | GitHub | Role | Owns | Tracking issue |
+|---|---|---|---|---|
+| Malek Awlaqi | malekawlaqi | Attacker | frequency attack, insert attacker, attacks on TAG_b and padded TAG_b, baseline leakage section | #6 |
+| Younes Menfalouti | Yunsmn | Defender | TAG_b, padded TAG_b, defense design + limitations sections | #7 |
+| Youssef Aouzah | Youssef-AOUZAH | Builder & evaluator | Docker, CI, cost benchmark, figures, reference checks | #8 |
+| Imad | (invited, not joined yet) | Writer & editor (proposed) | assembles and edits the 4-page paper, related work, LLM annex, final consistency check | to open |
+
+Imad's role is a proposal until he joins and agrees. Other option: he takes the padding
+benchmark (storage and lookup cost vs b) off Youssef.
 
 ## 1. The project in one paragraph
 
@@ -80,6 +93,8 @@ The topic's starting papers are only a starting point. We are not limited to the
 
 At the defense, each of us explains our own part **and another member's part**.
 Proposed explain-pairs: A explains B's defense · B explains C's measurements · C explains A's attack.
+With four members: Malek explains the defense, Younes the measurements, Youssef the attacks,
+Imad the attacks and the defense (as the editor he reads every part).
 
 ## 8. Candidate references (all must be verified before use)
 
