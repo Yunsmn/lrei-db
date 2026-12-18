@@ -1,12 +1,15 @@
 """Experiment 02: what each scheme costs for an equality lookup (role C, builder & evaluator).
 
-Prediction: predictions/02-cost.md (committed before the first run).
+Predictions: predictions/02-cost.md (first run), predictions/02-cost-text-baseline.md (text
+baseline, cold row check). Each is committed before its run.
 
 Data: the Zipf-skewed country of experiment 01 (s=1, K=20, seed 42) on the 10,000 customer ids,
-stored three ways in tables owned by this experiment:
-  t11.cost_plain  country char(2) in clear, B-tree on country     (baseline)
-  t11.cost_det    AES-SIV ciphertext, B-tree on country_ct         (index usable)
-  t11.cost_rnd    AES-GCM ciphertext, no index (an index would be useless)
+stored four ways in tables owned by this experiment:
+  t11.cost_plain_text   country text in clear, B-tree on country     (baseline)
+  t11.cost_plain_char2  country char(2) in clear, B-tree on country  (adm_lab's type; B-tree
+                        deduplication is off for bpchar, kept only to document that type effect)
+  t11.cost_det          AES-SIV ciphertext, B-tree on country_ct     (index usable)
+  t11.cost_rnd          AES-GCM ciphertext, no index (an index would be useless)
 Lookup: "ids of customers from country v", for values of several ranks (selectivity 28% .. 1.4%).
   plain / det: one indexed query (det: the client sends E(v) as the search token)
   rnd:         fetch every row, decrypt on the client, keep the matches
@@ -15,11 +18,16 @@ Per scheme x value we record:
     server execution time, shared buffers hit / read (read = not in the buffer pool);
   - end-to-end client latency (query + transfer + decryption + filtering), median of N warm runs;
   - cold: same lookup as the first query after `docker compose restart postgres` (empty buffer
-    pool, as in the course). The OS page cache is NOT dropped: see threats to validity.
+    pool, as in the course). ONE measurement per (scheme, value), reps = 1 in the CSV. The OS
+    page cache is NOT dropped: see threats to validity.
+Every lookup, warm and cold, is checked to return exactly the expected number of ids.
 And per scheme: table size, index size, load time (encrypt + COPY + VACUUM ANALYZE).
 
 Usage: uv run python experiments/02_cost.py [--reps 30] [--ranks 1 2 5 10 20] [--no-cold]
+       uv run python experiments/02_cost.py --quick --out-dir DIR   (CI smoke run, about 10 s)
 Output: results/02_cost.csv, results/02_cost_sizes.csv + summary on stdout.
+CSV columns `false_positives` (rows sent to the client and thrown away) and `tag_bits` (empty
+here) are shared with the TAG_b benchmark, so all schemes go in one figure.
 """
 
 import argparse
@@ -38,15 +46,25 @@ from t11.crypto import ciphers_from_master
 from t11.data import sample, zipf_pmf
 
 EXPERIMENT = "02_cost"
-SCHEMES = ("plaintext", "deterministic", "random")
-TABLE = {"plaintext": "t11.cost_plain", "deterministic": "t11.cost_det", "random": "t11.cost_rnd"}
-INDEX = {"plaintext": "t11.cost_plain_country_idx", "deterministic": "t11.cost_det_country_ct_idx"}
+SCHEMES = ("plaintext_text", "plaintext_char2", "deterministic", "random")
+PLAIN = {"plaintext_text": "text", "plaintext_char2": "char(2)"}  # plaintext column types
+TABLE = {
+    "plaintext_text": "t11.cost_plain_text", "plaintext_char2": "t11.cost_plain_char2",
+    "deterministic": "t11.cost_det", "random": "t11.cost_rnd",
+}  # fmt: skip
+INDEX = {
+    "plaintext_text": "t11.cost_plain_text_country_idx",
+    "plaintext_char2": "t11.cost_plain_char2_country_idx",
+    "deterministic": "t11.cost_det_country_ct_idx",
+}
 LOOKUP_FIELDS = [
-    "experiment", "scheme", "value", "rank", "matching_rows", "selectivity_pct", "cache",
-    "plan_node", "index_used", "server_ms", "buffers_hit", "buffers_read",
+    "experiment", "scheme", "tag_bits", "value", "rank", "matching_rows", "selectivity_pct",
+    "cache", "plan_node", "index_used", "server_ms", "buffers_hit", "buffers_read",
     "end_to_end_ms", "end_to_end_min_ms", "end_to_end_max_ms", "reps", "rows_to_client",
+    "false_positives",
 ]  # fmt: skip
-SIZE_FIELDS = ["experiment", "scheme", "table_bytes", "index_bytes", "load_ms"]
+SIZE_FIELDS = ["experiment", "scheme", "tag_bits", "table_bytes", "index_bytes", "load_ms"]
+QUICK = {"reps": 3, "ranks": [1, 20]}  # --quick: CI smoke run
 
 
 def connect(retries: int = 60) -> psycopg.Connection:
@@ -71,29 +89,26 @@ def restart_postgres() -> None:
 
 
 def setup(conn, ids, names, truth, det, rnd) -> list[dict]:
-    """(Re)create the three tables and return per-scheme load times."""
-    ddl = {
-        "plaintext": "id int PRIMARY KEY, name text NOT NULL, country char(2) NOT NULL",
-        "deterministic": "id int PRIMARY KEY, name text NOT NULL, country_ct bytea NOT NULL",
-        "random": "id int PRIMARY KEY, name text NOT NULL, country_ct bytea NOT NULL",
-    }
-    encode = {"plaintext": lambda v: v, "deterministic": det.encrypt, "random": rnd.encrypt}
-    column = {"plaintext": "country", "deterministic": "country_ct", "random": "country_ct"}
+    """(Re)create the tables and return per-scheme sizes and load times."""
     sizes = []
     for scheme in SCHEMES:
         table = TABLE[scheme]
+        if scheme in PLAIN:
+            column, coltype, encode = "country", PLAIN[scheme], (lambda v: v)
+        else:
+            cipher = det if scheme == "deterministic" else rnd
+            column, coltype, encode = "country_ct", "bytea", cipher.encrypt
+        ddl = f"id int PRIMARY KEY, name text NOT NULL, {column} {coltype} NOT NULL"
         conn.execute(f"DROP TABLE IF EXISTS {table}")
-        conn.execute(f"CREATE TABLE {table} ({ddl[scheme]})")
+        conn.execute(f"CREATE TABLE {table} ({ddl})")
         if scheme in INDEX:
-            conn.execute(
-                f"CREATE INDEX {INDEX[scheme].split('.')[1]} ON {table} ({column[scheme]})"
-            )
+            conn.execute(f"CREATE INDEX {INDEX[scheme].split('.')[1]} ON {table} ({column})")
         start = time.perf_counter()
         with (
             conn.cursor() as cur,
-            cur.copy(f"COPY {table} (id, name, {column[scheme]}) FROM STDIN") as cp,
+            cur.copy(f"COPY {table} (id, name, {column}) FROM STDIN") as cp,
         ):
-            for row in zip(ids, names, (encode[scheme](v) for v in truth), strict=True):
+            for row in zip(ids, names, (encode(v) for v in truth), strict=True):
                 cp.write_row(row)
         conn.execute(f"VACUUM ANALYZE {table}")
         load_ms = (time.perf_counter() - start) * 1000
@@ -102,7 +117,8 @@ def setup(conn, ids, names, truth, det, rnd) -> list[dict]:
             (table, INDEX.get(scheme, table)),
         ).fetchone()
         sizes.append({
-            "experiment": EXPERIMENT, "scheme": scheme, "table_bytes": table_bytes,
+            "experiment": EXPERIMENT, "scheme": scheme, "tag_bits": "",
+            "table_bytes": table_bytes,
             "index_bytes": index_bytes if scheme in INDEX else 0, "load_ms": round(load_ms, 1),
         })  # fmt: skip
     return sizes
@@ -110,7 +126,7 @@ def setup(conn, ids, names, truth, det, rnd) -> list[dict]:
 
 def lookup(conn, scheme: str, value: str, det, rnd) -> int:
     """The client-side lookup, end to end. Returns how many ids the client ends up with."""
-    if scheme == "plaintext":
+    if scheme in PLAIN:
         return len(
             conn.execute(f"SELECT id FROM {TABLE[scheme]} WHERE country = %s", (value,)).fetchall()
         )
@@ -127,7 +143,7 @@ def lookup(conn, scheme: str, value: str, det, rnd) -> int:
 
 def explain(conn, scheme: str, value: str, det) -> dict:
     """EXPLAIN (ANALYZE, BUFFERS) of the server-side part of the lookup."""
-    if scheme == "plaintext":
+    if scheme in PLAIN:
         sql, arg = f"SELECT id FROM {TABLE[scheme]} WHERE country = %s", value
     elif scheme == "deterministic":
         sql, arg = f"SELECT id FROM {TABLE[scheme]} WHERE country_ct = %s", det.encrypt(value)
@@ -162,13 +178,16 @@ def timed(fn, *args) -> tuple[float, int]:
 
 def print_summary(sizes: list[dict], lookups: list[dict], reps: int, out_dir: Path) -> None:
     print("Sizes and load time (10,000 rows)\n")
-    print(f"{'scheme':<14} {'table':>10} {'index':>10} {'load':>10}")
+    print(f"{'scheme':<16} {'table':>10} {'index':>10} {'load':>10}")
     for s in sizes:
         table_kb, index_kb = s["table_bytes"] / 1024, s["index_bytes"] / 1024
-        print(f"{s['scheme']:<14} {table_kb:>8.0f}kB {index_kb:>8.0f}kB {s['load_ms']:>8.0f}ms")
+        print(f"{s['scheme']:<16} {table_kb:>8.0f}kB {index_kb:>8.0f}kB {s['load_ms']:>8.0f}ms")
 
-    print(f"\nEquality lookup, median of {reps} warm runs; cold = first query after restart\n")
-    head = f"{'value':<9} {'sel.':>6}  {'scheme':<14} {'plan':<36} {'server':>9} {'end-to-end':>11}"
+    print(
+        f"\nEquality lookup, median of {reps} warm runs; "
+        "cold = ONE measurement, first query after a restart\n"
+    )
+    head = f"{'value':<9} {'sel.':>6}  {'scheme':<16} {'plan':<36} {'server':>9} {'end-to-end':>11}"
     print(head + f" {'cold e2e':>9} {'reads':>6}")
     cold = {(c["scheme"], c["rank"]): c for c in lookups if c["cache"] == "cold"}
     for r in (r for r in lookups if r["cache"] == "warm"):
@@ -176,7 +195,7 @@ def print_summary(sizes: list[dict], lookups: list[dict], reps: int, out_dir: Pa
         cold_ms, reads = (f"{c['end_to_end_ms']:.2f}", c["buffers_read"]) if c else ("-", "-")
         label = f"{r['value']} (#{r['rank']})"
         print(
-            f"{label:<9} {r['selectivity_pct']:>5.1f}%  {r['scheme']:<14} "
+            f"{label:<9} {r['selectivity_pct']:>5.1f}%  {r['scheme']:<16} "
             f"{r['plan_node'][:36]:<36} {r['server_ms']:>7.2f}ms {r['end_to_end_ms']:>9.2f}ms "
             f"{cold_ms:>9} {reads:>6}"
         )
@@ -187,12 +206,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reps", type=int, default=30, help="warm repetitions per lookup")
     parser.add_argument("--ranks", type=int, nargs="+", default=[1, 2, 5, 10, 20])
+    parser.add_argument(
+        "--quick", action="store_true", help=f"CI smoke run: {QUICK}, overrides --reps/--ranks"
+    )
     parser.add_argument("--no-cold", action="store_true", help="skip the restart-based cold runs")
     parser.add_argument("--k", type=int, default=20)
     parser.add_argument("--s", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / "results")
     args = parser.parse_args()
+    if args.quick:
+        args.reps, args.ranks = QUICK["reps"], QUICK["ranks"]
 
     rnd, det = ciphers_from_master(os.urandom(KEY_BYTES_SIV + KEY_BYTES_GCM))
     pmf = zipf_pmf(args.k, args.s)
@@ -215,11 +239,13 @@ def main() -> int:
         value = values[rank - 1]
         matching = truth.count(value)
         base = {
-            "experiment": EXPERIMENT, "value": value, "rank": rank, "matching_rows": matching,
+            "experiment": EXPERIMENT, "tag_bits": "", "value": value, "rank": rank,
+            "matching_rows": matching,
             "selectivity_pct": round(100 * matching / len(truth), 2),
         }  # fmt: skip
         for scheme in SCHEMES:
             rows_to_client = len(ids) if scheme == "random" else matching
+            sent = {"rows_to_client": rows_to_client, "false_positives": rows_to_client - matching}
             lookup(conn, scheme, value, det, rnd)  # warm-up: load pages and catalog caches
             plan = explain(conn, scheme, value, det)
             times = []
@@ -232,7 +258,7 @@ def main() -> int:
                 "end_to_end_ms": round(statistics.median(times), 3),
                 "end_to_end_min_ms": round(min(times), 3),
                 "end_to_end_max_ms": round(max(times), 3),
-                "reps": args.reps, "rows_to_client": rows_to_client,
+                "reps": args.reps, **sent,
             })  # fmt: skip
 
             if not args.no_cold:
@@ -243,11 +269,12 @@ def main() -> int:
                 conn.close()
                 restart_postgres()  # cold #2: end-to-end latency of the very first lookup
                 conn = connect()
-                ms, _ = timed(lookup, conn, scheme, value, det, rnd)
+                ms, n = timed(lookup, conn, scheme, value, det, rnd)
+                assert n == matching, f"cold {scheme}: {n} ids for {value}, expected {matching}"
                 lookups.append({
                     **base, "scheme": scheme, "cache": "cold", **cold_plan,
                     "end_to_end_ms": round(ms, 3), "end_to_end_min_ms": round(ms, 3),
-                    "end_to_end_max_ms": round(ms, 3), "reps": 1, "rows_to_client": rows_to_client,
+                    "end_to_end_max_ms": round(ms, 3), "reps": 1, **sent,
                 })  # fmt: skip
     conn.close()
 

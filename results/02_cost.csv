@@ -1,31 +1,41 @@
-experiment,scheme,value,rank,matching_rows,selectivity_pct,cache,plan_node,index_used,server_ms,buffers_hit,buffers_read,end_to_end_ms,end_to_end_min_ms,end_to_end_max_ms,reps,rows_to_client
-02_cost,plaintext,MA,1,2747,27.47,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.369,73,0,2.085,1.607,8.989,30,2747
-02_cost,plaintext,MA,1,2747,27.47,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.976,0,73,5.36,5.36,5.36,1,2747
-02_cost,deterministic,MA,1,2747,27.47,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.422,88,0,2.174,1.482,11.398,30,2747
-02_cost,deterministic,MA,1,2747,27.47,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.718,0,88,5.236,5.236,5.236,1,2747
-02_cost,random,MA,1,2747,27.47,warm,Seq Scan,False,0.797,103,0,19.851,15.134,52.241,30,10000
-02_cost,random,MA,1,2747,27.47,cold,Seq Scan,False,2.408,0,103,38.415,38.415,38.415,1,10000
-02_cost,plaintext,FR,2,1422,14.22,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.275,69,0,1.522,1.028,4.62,30,1422
-02_cost,plaintext,FR,2,1422,14.22,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.733,0,69,4.988,4.988,4.988,1,1422
-02_cost,deterministic,FR,2,1422,14.22,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.55,87,0,1.452,1.197,4.57,30,1422
-02_cost,deterministic,FR,2,1422,14.22,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.837,0,87,3.801,3.801,3.801,1,1422
-02_cost,random,FR,2,1422,14.22,warm,Seq Scan,False,0.743,103,0,18.195,15.244,39.137,30,10000
-02_cost,random,FR,2,1422,14.22,cold,Seq Scan,False,2.864,0,103,29.516,29.516,29.516,1,10000
-02_cost,plaintext,DE,5,554,5.54,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.143,67,0,1.366,0.834,2.063,30,554
-02_cost,plaintext,DE,5,554,5.54,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.892,0,67,4.155,4.155,4.155,1,554
-02_cost,deterministic,DE,5,554,5.54,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.154,86,0,1.271,0.92,10.077,30,554
-02_cost,deterministic,DE,5,554,5.54,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.626,0,86,2.365,2.365,2.365,1,554
-02_cost,random,DE,5,554,5.54,warm,Seq Scan,False,0.756,103,0,18.75,14.037,52.421,30,10000
-02_cost,random,DE,5,554,5.54,cold,Seq Scan,False,1.718,0,103,35.88,35.88,35.88,1,10000
-02_cost,plaintext,PT,10,289,2.89,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.16,66,0,1.078,0.752,2.309,30,289
-02_cost,plaintext,PT,10,289,2.89,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.316,0,66,3.248,3.248,3.248,1,289
-02_cost,deterministic,PT,10,289,2.89,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.229,83,0,1.345,0.709,2.047,30,289
-02_cost,deterministic,PT,10,289,2.89,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.649,0,83,5.184,5.184,5.184,1,289
-02_cost,random,PT,10,289,2.89,warm,Seq Scan,False,0.761,103,0,18.309,15.148,46.73,30,10000
-02_cost,random,PT,10,289,2.89,cold,Seq Scan,False,3.006,0,103,40.542,40.542,40.542,1,10000
-02_cost,plaintext,NG,20,150,1.5,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.156,62,0,0.9,0.747,1.972,30,150
-02_cost,plaintext,NG,20,150,1.5,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.661,0,62,2.242,2.242,2.242,1,150
-02_cost,deterministic,NG,20,150,1.5,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.131,72,0,1.18,0.704,2.615,30,150
-02_cost,deterministic,NG,20,150,1.5,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.575,0,72,5.922,5.922,5.922,1,150
-02_cost,random,NG,20,150,1.5,warm,Seq Scan,False,0.968,103,0,18.656,15.257,37.222,30,10000
-02_cost,random,NG,20,150,1.5,cold,Seq Scan,False,2.717,0,103,25.583,25.583,25.583,1,10000
+experiment,scheme,tag_bits,value,rank,matching_rows,selectivity_pct,cache,plan_node,index_used,server_ms,buffers_hit,buffers_read,end_to_end_ms,end_to_end_min_ms,end_to_end_max_ms,reps,rows_to_client,false_positives
+02_cost,plaintext_text,,MA,1,2747,27.47,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.882,68,0,4.408,3.217,7.505,30,2747,0
+02_cost,plaintext_text,,MA,1,2747,27.47,cold,Bitmap Heap Scan > Bitmap Index Scan,True,2.176,0,68,9.647,9.647,9.647,1,2747,0
+02_cost,plaintext_char2,,MA,1,2747,27.47,warm,Bitmap Heap Scan > Bitmap Index Scan,True,2.038,73,0,7.276,5.948,42.421,30,2747,0
+02_cost,plaintext_char2,,MA,1,2747,27.47,cold,Bitmap Heap Scan > Bitmap Index Scan,True,2.625,0,73,9.513,9.513,9.513,1,2747,0
+02_cost,deterministic,,MA,1,2747,27.47,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.864,88,0,4.351,3.53,5.059,30,2747,0
+02_cost,deterministic,,MA,1,2747,27.47,cold,Bitmap Heap Scan > Bitmap Index Scan,True,2.628,0,88,12.571,12.571,12.571,1,2747,0
+02_cost,random,,MA,1,2747,27.47,warm,Seq Scan,False,3.141,103,0,84.07,53.721,109.705,30,10000,7253
+02_cost,random,,MA,1,2747,27.47,cold,Seq Scan,False,4.014,0,103,95.266,95.266,95.266,1,10000,7253
+02_cost,plaintext_text,,FR,2,1422,14.22,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.616,67,0,4.106,3.032,5.495,30,1422,0
+02_cost,plaintext_text,,FR,2,1422,14.22,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.234,0,67,6.982,6.982,6.982,1,1422,0
+02_cost,plaintext_char2,,FR,2,1422,14.22,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.76,69,0,4.254,3.089,10.698,30,1422,0
+02_cost,plaintext_char2,,FR,2,1422,14.22,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.427,0,69,6.386,6.386,6.386,1,1422,0
+02_cost,deterministic,,FR,2,1422,14.22,warm,Bitmap Heap Scan > Bitmap Index Scan,True,1.094,87,0,4.48,3.612,5.63,30,1422,0
+02_cost,deterministic,,FR,2,1422,14.22,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.546,0,87,8.263,8.263,8.263,1,1422,0
+02_cost,random,,FR,2,1422,14.22,warm,Seq Scan,False,2.266,103,0,87.283,63.77,134.655,30,10000,8578
+02_cost,random,,FR,2,1422,14.22,cold,Seq Scan,False,2.59,0,103,82.942,82.942,82.942,1,10000,8578
+02_cost,plaintext_text,,DE,5,554,5.54,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.349,66,0,4.303,2.712,6.129,30,554,0
+02_cost,plaintext_text,,DE,5,554,5.54,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.144,0,66,6.534,6.534,6.534,1,554,0
+02_cost,plaintext_char2,,DE,5,554,5.54,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.615,67,0,3.211,2.612,4.713,30,554,0
+02_cost,plaintext_char2,,DE,5,554,5.54,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.515,0,67,6.431,6.431,6.431,1,554,0
+02_cost,deterministic,,DE,5,554,5.54,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.387,86,0,3.239,2.726,3.734,30,554,0
+02_cost,deterministic,,DE,5,554,5.54,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.185,0,86,4.704,4.704,4.704,1,554,0
+02_cost,random,,DE,5,554,5.54,warm,Seq Scan,False,1.74,103,0,46.916,38.962,107.882,30,10000,9446
+02_cost,random,,DE,5,554,5.54,cold,Seq Scan,False,4.707,0,103,88.233,88.233,88.233,1,10000,9446
+02_cost,plaintext_text,,PT,10,289,2.89,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.24,66,0,3.346,2.407,5.266,30,289,0
+02_cost,plaintext_text,,PT,10,289,2.89,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.098,0,66,7.394,7.394,7.394,1,289,0
+02_cost,plaintext_char2,,PT,10,289,2.89,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.418,66,0,3.484,2.733,5.459,30,289,0
+02_cost,plaintext_char2,,PT,10,289,2.89,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.107,0,66,7.532,7.532,7.532,1,289,0
+02_cost,deterministic,,PT,10,289,2.89,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.42,83,0,4.029,2.619,5.344,30,289,0
+02_cost,deterministic,,PT,10,289,2.89,cold,Bitmap Heap Scan > Bitmap Index Scan,True,2.367,0,83,6.677,6.677,6.677,1,289,0
+02_cost,random,,PT,10,289,2.89,warm,Seq Scan,False,3.255,103,0,82.925,47.557,111.292,30,10000,9711
+02_cost,random,,PT,10,289,2.89,cold,Seq Scan,False,3.523,0,103,51.386,51.386,51.386,1,10000,9711
+02_cost,plaintext_text,,NG,20,150,1.5,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.146,62,0,2.265,1.8,3.148,30,150,0
+02_cost,plaintext_text,,NG,20,150,1.5,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.663,0,62,8.216,8.216,8.216,1,150,0
+02_cost,plaintext_char2,,NG,20,150,1.5,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.465,62,0,3.154,2.581,3.934,30,150,0
+02_cost,plaintext_char2,,NG,20,150,1.5,cold,Bitmap Heap Scan > Bitmap Index Scan,True,1.309,0,62,10.225,10.225,10.225,1,150,0
+02_cost,deterministic,,NG,20,150,1.5,warm,Bitmap Heap Scan > Bitmap Index Scan,True,0.375,72,0,5.103,3.298,9.068,30,150,0
+02_cost,deterministic,,NG,20,150,1.5,cold,Bitmap Heap Scan > Bitmap Index Scan,True,0.922,0,72,6.309,6.309,6.309,1,150,0
+02_cost,random,,NG,20,150,1.5,warm,Seq Scan,False,2.456,103,0,84.121,64.524,141.728,30,10000,9850
+02_cost,random,,NG,20,150,1.5,cold,Seq Scan,False,4.875,0,103,83.554,83.554,83.554,1,10000,9850
