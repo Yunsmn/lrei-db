@@ -7,7 +7,8 @@ insert attacker watches grow. Padding the *groups* (not the values) hides them:
 - Load: real rows get their normal tag. Each group is then filled with decoy rows up to the
   size of the largest group. A decoy is a normal row whose ciphertext encrypts DECOY ("--",
   same length as a country code, so the ciphertext has the same length) and whose tag is set to
-  the group it pads. Ids are a random permutation over all rows, so ids say nothing either.
+  the group it pads. Rows are shuffled before COPY, so neither the ids nor the physical order
+  in the heap (ctid) separate real rows from decoys.
 - Insert of value v (group g = tag(v)):
     * a decoy is left in g: that decoy row is overwritten with v (counts do not move);
     * no decoy left in g: insert v in g, plus one new decoy in every other group
@@ -93,13 +94,14 @@ def load(
     decoys = plan(values, cipher, groups)
     rows: list[tuple[str, bytes | None]] = [(v, None) for v in values]
     rows += [(DECOY, tag) for tag, n in decoys.items() for _ in range(n)]
-    ids = list(range(1, len(rows) + 1))
-    random.Random(seed).shuffle(ids)
+    # Shuffle the rows themselves, not only the ids: COPY writes rows to the heap in the order
+    # it gets them, so real rows first and decoys after would show in physical order (ctid).
+    random.Random(seed).shuffle(rows)
     create_table(conn, table)
     real_ids = {}
     with conn.transaction(), conn.cursor() as cur:
         with cur.copy(f"COPY {table} (id, name, country_ct, country_tag) FROM STDIN") as copy:
-            for row_id, (value, forced_tag) in zip(ids, rows, strict=True):
+            for row_id, (value, forced_tag) in enumerate(rows, start=1):
                 ct, tag = cipher.encrypt(value)
                 copy.write_row((row_id, f"c{row_id}", ct, forced_tag or tag))
                 if forced_tag is None:
