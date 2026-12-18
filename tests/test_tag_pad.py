@@ -78,6 +78,9 @@ def test_load_gives_equal_groups_and_correct_lookups(conn):
     assert sorted(conn.execute(f"SELECT id FROM {TABLE}").fetchall()) == [
         (i,) for i in range(1, loaded.total_rows + 1)
     ]
+    heap_order = [i for (i,) in conn.execute(f"SELECT id FROM {TABLE} ORDER BY ctid LIMIT 2000")]
+    real_share = sum(i in loaded.real_ids for i in heap_order) / len(heap_order)
+    assert abs(real_share - loaded.real_rows / loaded.total_rows) < 0.1  # not "real rows first"
     for value in set(TRUTH):
         expected = sorted(i for i, v in loaded.real_ids.items() if v == value)
         assert list(lookup(conn, TABLE, cipher, value).ids) == expected

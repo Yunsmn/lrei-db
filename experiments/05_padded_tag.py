@@ -23,6 +23,9 @@ Attackers (no key; aux = the public Zipf distribution):
 Recovery = % of the ORIGINAL real rows (before the inserts) guessed right. Decoys don't count.
 Chance = guess the most common country everywhere (27.8% for Zipf s=1, K=20).
 
+Physical order: share of real rows among the first N rows in heap order (ctid). With real rows
+stored first this is 100% and padding is useless; shuffled, it is about real / total.
+
 Defense-side metrics: total rows / real rows, table and index bytes, mean rows a lookup returns,
 false negatives after the inserts (must be 0), decoys returned to the caller (must be 0).
 
@@ -55,8 +58,8 @@ MASTER_BYTES = 96
 FIELDS = [
     "experiment", "run", "seed", "k", "s", "rows", "tag_bits", "variant", "groups_padded",
     "total_rows", "overhead", "overhead_all", "overhead_occupied", "table_bytes", "index_bytes",
-    "visible_groups", "a1_source", "a1_recovered_pct", "a3_count_recovered_pct",
-    "a3_xmin_recovered_pct", "chance_pct", "mean_candidates", "false_negatives", "decoys_returned",
+    "real_in_first_n_pct", "visible_groups", "a1_source", "a1_recovered_pct",
+    "a3_count_recovered_pct", "a3_xmin_recovered_pct", "chance_pct", "mean_candidates", "false_negatives", "decoys_returned",
 ]  # fmt: skip
 
 
@@ -118,6 +121,11 @@ def run_variant(conn, variant, cipher, truth, aux, groups_mode, seed) -> dict:
         f"pg_relation_size('{TABLE}_country_tag_idx') FROM {TABLE}"
     ).fetchone()
 
+    # physical order: share of real rows among the first N rows of the heap (ctid order).
+    # Padding only holds if this is about real/total, i.e. decoys are not stored apart.
+    first = conn.execute(f"SELECT id FROM {TABLE} ORDER BY ctid LIMIT %s", (len(truth),))
+    real_first = sum(1 for (i,) in first if i in real_ids)
+
     # A1: snapshot, planner statistics
     counts, source = a1_counts(conn)
     a1 = frequency_attack(counts, aux)
@@ -155,6 +163,7 @@ def run_variant(conn, variant, cipher, truth, aux, groups_mode, seed) -> dict:
         "total_rows": total,
         "table_bytes": table_bytes,
         "index_bytes": index_bytes,
+        "real_in_first_n_pct": round(100 * real_first / len(truth), 1),
         "visible_groups": len(counts),
         "a1_source": source,
         "a1_recovered_pct": recovered(truth, tag_of, a1, top),
@@ -168,7 +177,7 @@ def run_variant(conn, variant, cipher, truth, aux, groups_mode, seed) -> dict:
 
 def print_summary(rows: list[dict], bits_list: list[int]) -> None:
     print(
-        f"{'b':>3} {'variant':<12} {'overhead':>9} {'A1':>7} {'A3 count':>9} {'A3 xmin':>8} "
+        f"{'b':>3} {'variant':<12} {'overhead':>9} {'real 1st':>8} {'A1':>7} {'A3 count':>9} {'A3 xmin':>8} "
         f"{'cand.':>7} {'FN':>3} {'decoys':>6}"
     )
     for bits in bits_list:
@@ -182,6 +191,7 @@ def print_summary(rows: list[dict], bits_list: list[int]) -> None:
 
             print(
                 f"{bits:>3} {variant:<12} {mean('overhead'):>8.2f}x "
+                f"{mean('real_in_first_n_pct'):>7.1f}% "
                 f"{mean('a1_recovered_pct'):>6.1f}% {mean('a3_count_recovered_pct'):>8.1f}% "
                 f"{mean('a3_xmin_recovered_pct'):>7.1f}% {mean('mean_candidates'):>7.0f} "
                 f"{sum(r['false_negatives'] for r in sel):>3} "
