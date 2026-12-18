@@ -6,7 +6,9 @@ and draws country from a Zipf law over K countries, like real attributes (nation
 diagnosis, city...) in Naveed et al.
 """
 
+import math
 import random
+from collections.abc import Iterator
 
 # Rank order: COUNTRIES[0] is the most common value in the skewed dataset.
 COUNTRIES = (
@@ -20,7 +22,7 @@ def zipf_pmf(k: int, s: float) -> dict[str, float]:
     """P(rank r) proportional to 1 / r^s over the first k country codes."""
     if not 1 <= k <= len(COUNTRIES):
         raise ValueError(f"k must be in 1..{len(COUNTRIES)}")
-    weights = [1 / (r**s) for r in range(1, k + 1)]
+    weights = [r ** (-s) for r in range(1, k + 1)]
     total = sum(weights)
     return {c: w / total for c, w in zip(COUNTRIES[:k], weights, strict=True)}
 
@@ -33,3 +35,20 @@ def sample(pmf: dict[str, float], n: int, seed: int) -> list[str]:
     """n i.i.d. draws from pmf, reproducible for a given seed."""
     rng = random.Random(seed)
     return rng.choices(list(pmf), weights=list(pmf.values()), k=n)
+
+
+def sample_datasets(
+    *, k: int, skew: float, rows: int, seed: int, runs: int
+) -> Iterator[tuple[int, list[str]]]:
+    """Draw a fresh, reproducible synthetic dataset for each recorded seed."""
+    if rows < 1:
+        raise ValueError("rows must be positive")
+    if runs < 1:
+        raise ValueError("runs must be positive")
+    if seed < 0:
+        raise ValueError("seed must be nonnegative")
+    if not math.isfinite(skew) or skew < 0:
+        raise ValueError("skew must be finite and nonnegative")
+    pmf = zipf_pmf(k, skew)
+    for sample_seed in range(seed, seed + runs):
+        yield sample_seed, sample(pmf, rows, sample_seed)
