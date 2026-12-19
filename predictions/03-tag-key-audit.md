@@ -53,3 +53,10 @@ with the updated script. To replay this experiment, run:
 ```sh
 uv run --locked python experiments/03_tag_bucket_audit.py --bits 2 3 4 5 8 --skews 0 1 --k 20 --rows 10000 --runs 20 --seed 1 --vary-fixture-key
 ```
+
+Recreate the [grouping figure](../paper/figures/03-tag-key-grouping.png) from the
+committed CSV with:
+
+```sh
+uv run --locked python experiments/03_tag_bucket_figure.py --data results/03_tag_key_audit.csv
+```
