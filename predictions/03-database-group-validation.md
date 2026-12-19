@@ -29,3 +29,28 @@ These are independent functional and aggregate grouping checks. The recorded
 data do not estimate the percentage of plaintext rows an observer can recover.
 
 ## Result
+
+Measured independently on an isolated PostgreSQL instance:
+[170 aggregate observations](../results/03_database_group_validation.csv),
+covering 85 configurations before and after an ordinary client write.
+
+| Scheme | Configurations | Observations | Result |
+|---|---:|---:|---|
+| RND and DET | 10 | 20 | All observed group counts matched the prediction. |
+| TAG | 25 | 50 | All loads and writes preserved the expected real-row count and occupied groups. |
+| Padded TAG and padded TAG with rewrite | 50 | 100 | Every observed padded group had equal size before and after the write. |
+
+The stored-row total stayed constant in 22 of the 50 padded configurations.
+In the remaining 28 it increased by one row per group. All 150 tagged and
+padded observations passed the authorized lookup-count checks. No per-customer
+data or per-tag membership was recorded. These results validate the predicted
+grouping and padding behavior on the tested data.
+
+I replayed the CSV exactly and passed 44 targeted tests, including the database
+padding tests. With a local synthetic PostgreSQL instance running (the isolated
+instance used port 55432), the replay command in PowerShell is:
+
+```powershell
+$env:ADM_PG_PORT = '55432'
+uv run --locked python experiments/03_validate_database_groups.py --runs 5 --rows 1000 --seed 1 --out results/03_database_group_validation.csv
+```
