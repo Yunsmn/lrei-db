@@ -1,6 +1,6 @@
 % LREI-DB final paper (4 pages). Self-contained: condensed from paper/sections/*.tex, which keep
 % the longer versions. Build: cd paper && latexmk -pdf main.tex
-% Numbers: results/01, 03_tag_key_audit, 04, 05, 06 (CSV files).
+% Numbers: results/01, 03_tag_key_audit, 04, 05, 06, 07 (CSV files).
 \documentclass[conference]{IEEEtran}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -21,7 +21,8 @@ An index on an encrypted column needs a signal the server can compare, and an
 attacker can read the same signal. We measure this trade-off inside an unmodified
 PostgreSQL~16. On a skewed column, deterministic encryption (DET) is as fast as
 plaintext, but a frequency attack that only reads the planner statistics recovers
-92\% of the rows. We replace DET with random encryption plus a $b$-bit keyed tag
+92\% of the rows on the original sample; an insert-capable attacker (A3) recovered 100\% in ten further runs.
+We replace DET with random encryption plus a $b$-bit keyed tag
 that the B-tree indexes. Short tags merge values, yet an attacker who can insert
 rows still recovers 51\% at $b=2$. Padding every tag group to the same size, and
 writing one row per group on every insert, brings the attacks we ran down to
@@ -125,8 +126,8 @@ almost equal counts. Under RND, \texttt{pg\_stats} only reports that all values 
 distinct, so the attacker falls back on one default guess for every row, at or close
 to chance. On the near-uniform data DET is at
 chance too: without skew there is nothing to rank. New keys on the same sample give the same
-score, because the attack depends on the counts and not on the key. Later
-experiments therefore change the sample as well.
+score. Across ten fresh keys and skewed samples (experiment 07), DET A1 averaged 87.24\%,
+and DET A3 recovered 100\% in every run.
 
 \begin{table}[t]
 \centering
@@ -286,14 +287,14 @@ with padded TAG$_5$.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{05-tradeoff.png}
-\caption{Leakage against lookup cost. Each run counts as at least chance. TAG and
-padded points: 10 keys and samples. DET and RND: one sample.}
+\caption{Leakage against lookup cost. Each run counts as at least chance. DET, TAG and
+padded points: 10 keys and samples. RND: one sample.}
 \label{fig:tradeoff}
 \end{figure}
 
 \section{Discussion and Limitations}
-\para{Hypotheses.} H1 holds on our sample (92.24\%, above 90\%), but not by much, and
-only with skew. H2 is half right. Against the snapshot attacker, $b=2$ brings recovery
+\para{Hypotheses.} H1 holds on the original skewed sample (92.24\%), but the
+ten-sample DET A1 mean is 87.24\%. H2 is half right. Against the snapshot attacker, $b=2$ brings recovery
 down to 31\%, close to chance, and lookups stay 2.8\x{} faster than RND. But the insert
 attacker still gets 51\%, and the index is not always used. Lowering $b$ alone is not a
 defense.
@@ -359,7 +360,7 @@ insert cost, other skews, and an attacker who probes for decoys.
 
 \para{Reproducibility.} Code, raw results and predictions are at
 \url{https://github.com/Yunsmn/lrei-db}. \texttt{make up} starts the database;
-\texttt{make demo}, \texttt{pad}, \texttt{tag-cost} and \texttt{tradeoff} rerun the
+\texttt{make demo}, \texttt{pad}, \texttt{tag-cost}, \texttt{det-insert} and \texttt{tradeoff} rerun the
 experiments. The annex lists our use of LLMs.
 
 \para{Contributions.} M.~Awlaqi: tag grouping studies over samples and keys, recovery
