@@ -67,7 +67,8 @@ synthetic sample and key per run. The mean singleton value shares at 2, 3, 4, 5,
 were 0.50%, 8.25%, 28.00%, 51.25%, and 94.50%, respectively. At 2 bits, singleton buckets
 contained an average of 0.51% of uniform rows and 0.25% of Zipf rows. At 8 bits, these
 shares averaged 94.55% and 91.33%. The [200 aggregate records](../results/03_tag_key_audit.csv)
-preserve the per-run values and row shares for both distributions.
+preserve the per-run values and row shares for both distributions. The
+[five-length figure](figures/03-tag-key-grouping.png) shows the means and observed ranges.
 
 ## Recorded recovery with padded TAG
 
