@@ -17,7 +17,8 @@ random order in every repetition. Each prediction was committed before its run.
     \centering
     \caption{Cost of an equality lookup: means over 5 keys and 20 countries.
       \emph{Speedup} is against RND under the same key. Rows and table size
-      include decoys. Lookups of pad and pad+rewrite are identical.}
+      include decoys; index size leaves out the primary key. Lookups of pad
+      and pad+rewrite are identical.}
     \label{tab:cost}
     \begin{tabular}{@{}lrrrrr@{}}
         \toprule
@@ -42,7 +43,8 @@ DET costs the same as plaintext, with the same plan and an index of the same
 size (Table~\ref{tab:cost}). For the other schemes the server needs under 2~ms
 on average, and the rest is transfer and decryption. Relative to RND, lookup
 time is $0.06 + 0.95f$, where $f$ is the number of rows sent divided by the
-10,000 real rows ($R^2=0.996$ over 55 scheme and key pairs). Padded TAG$_2$ is
+10,000 real rows ($R^2=0.996$ over 55 scheme and key pairs: RND, TAG and
+padded TAG; plaintext and DET decrypt nothing and are left out). Padded TAG$_2$ is
 1.8$\times$ faster than RND and 12$\times$ slower than DET. With padding, a
 larger $b$ lowers the time to about 24~ms, but the table grows to 5--9 times the
 size of the unpadded one.
