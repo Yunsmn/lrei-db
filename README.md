@@ -151,7 +151,7 @@ experiments/         one script per experiment, writes to results/
 predictions/         predictions, committed before each run
 results/             raw measurements (CSV)
 paper/               paper, LLM annex, figures, proposal
-docs/                defense design notes, presentation brief
+docs/                defense design notes, presentation brief, slides (presentation.html)
 tests/               unit and database tests
 ```
 
