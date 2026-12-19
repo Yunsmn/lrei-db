@@ -62,9 +62,36 @@ groups; estimates across keys and estimates of plaintext recovery would require 
 The [TAG grouping figure](https://github.com/Yunsmn/lrei-db/blob/c542ef349ac2e5d25f278e8b426367884d4bf15c/paper/figures/03-tag-grouping.png)
 shows the mean and range across the repeated samples.
 
-## Future work
+## Recorded recovery with padded TAG
 
-Padding tag buckets with dummy records could make their visible sizes less informative if the
-server cannot distinguish dummy records from real ones. Padding would add storage and could add to
-the amount of data the client processes. The server could still observe which bucket a lookup
-accesses. A later evaluation can compare padded and unpadded buckets on the same synthetic data.
+Experiment 05 (Younes, PR #20) extends the evaluation to unpadded TAG, padded TAG, and padded TAG
+with rewrite, on ten keys and skewed synthetic samples per setting. A1 is the snapshot observer.
+A3 includes write access, with a separate condition for visibility of row versions. The
+[trade-off figure](figures/05-tradeoff.png) uses the maximum of each run's reported recovery rates
+and its largest-class reference, as established in PR #24.
+
+Mean row recovery score under that existing figure convention, in percent:
+
+| Tag bits | TAG | Padded | Padded + rewrite |
+|---:|---:|---:|---:|
+| 2 | 51.27 | 32.81 | 29.53 |
+| 3 | 65.76 | 46.80 | 28.42 |
+| 4 | 77.30 | 49.87 | 27.88 |
+| 5 | 85.59 | 68.90 | 27.88 |
+| 8 | 98.59 | 70.70 | 27.88 |
+
+The mean largest-class reference in this experiment is 27.88%. At 2 bits, padded TAG with rewrite
+has a raw measured recovery mean of 10.66%, with an observed range of 0% to 44.22%. Its score in
+the trade-off figure is 29.53%, close to the reference, with occasional observations above it.
+These summaries were independently checked from the committed aggregate CSV. The original
+measurements and implementation are credited to experiment 05.
+
+Sources: [experiment 05 data](../results/05_padded_tag.csv),
+[experiment notes](../predictions/05-padded-tag.md), and the
+[figure correction](https://github.com/Yunsmn/lrei-db/pull/24).
+
+## Remaining limitations
+
+Padding increases storage and the number of records a lookup may return. The server can still
+observe which bucket a lookup accesses. The tests cover synthetic data with a particular set of
+keys and distributions. Further evaluation is needed for other workloads and storage traces.
