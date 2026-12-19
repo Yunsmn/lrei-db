@@ -1,0 +1,11 @@
+experiment,run,seed,k,s,rows,inserts,ciphertexts_identified,a1_recovered_pct,a3_recovered_pct,chance_pct
+07_det_insert_attack,1,1,20,1.0,10000,20,20,89.25,100.0,28.11
+07_det_insert_attack,2,2,20,1.0,10000,20,20,90.86,100.0,27.98
+07_det_insert_attack,3,3,20,1.0,10000,20,20,89.76,100.0,27.5
+07_det_insert_attack,4,4,20,1.0,10000,20,20,87.28,100.0,27.53
+07_det_insert_attack,5,5,20,1.0,10000,20,20,80.81,100.0,27.51
+07_det_insert_attack,6,6,20,1.0,10000,20,20,88.85,100.0,27.78
+07_det_insert_attack,7,7,20,1.0,10000,20,20,83.13,100.0,28.43
+07_det_insert_attack,8,8,20,1.0,10000,20,20,83.96,100.0,28.12
+07_det_insert_attack,9,9,20,1.0,10000,20,20,93.8,100.0,28.53
+07_det_insert_attack,10,10,20,1.0,10000,20,20,84.73,100.0,27.35
