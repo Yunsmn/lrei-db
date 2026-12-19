@@ -1,0 +1,78 @@
+% Setup, cost results, threats to validity, reproducibility (Youssef). Requires booktabs.
+% Numbers: results/02_cost*.csv (index size of char(2)) and results/06_tag_cost*.csv.
+\section{Cost evaluation}
+\label{sec:evaluation}
+
+\paragraph{Setup.}
+PostgreSQL 16 runs in Docker with its default memory settings on one Windows
+laptop; the client is Python and holds the keys. Every scheme stores the same
+10,000 rows, with 20 countries drawn from a Zipf distribution ($s=1$). A lookup
+asks for the ids of one country, and its end-to-end time covers the query, the
+transfer, the decryption and the removal of false positives. We search all 20
+countries with five fresh keys, since the key decides which countries share a
+tag. Each lookup is repeated five times (median), and the schemes run in a new
+random order in every repetition. Each prediction was committed before its run.
+
+\begin{table}[t]
+    \centering
+    \caption{Cost of an equality lookup: means over 5 keys and 20 countries.
+      \emph{Speedup} is against RND under the same key. Rows and table size
+      include decoys. Lookups of pad and pad+rewrite are identical.}
+    \label{tab:cost}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Scheme & Table & Index & Rows & Time & Speed- \\
+               & (kB)  & (kB)  & sent & (ms) & up \\
+        \midrule
+        plaintext       &   480 & 112 &    500 &  3.4 & 20.5$\times$ \\
+        DET             &   632 & 112 &    500 &  3.4 & 20.7$\times$ \\
+        TAG$_8$         &   792 & 106 &    540 &  7.2 &  9.7$\times$ \\
+        TAG$_4$         &   792 & 104 &  1,119 & 11.1 &  6.2$\times$ \\
+        TAG$_2$         &   792 &  91 &  3,056 & 25.4 &  2.8$\times$ \\
+        padded TAG$_8$  & 4,266 & 486 &  2,858 & 23.8 &  2.9$\times$ \\
+        padded TAG$_4$  & 3,958 & 426 &  3,198 & 26.0 &  2.7$\times$ \\
+        padded TAG$_2$  & 1,634 & 157 &  5,283 & 40.5 &  1.8$\times$ \\
+        RND             &   784 &  -- & 10,000 & 70.1 &  1.0$\times$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{The client pays for rows.}
+DET costs the same as plaintext, with the same plan and an index of the same
+size (Table~\ref{tab:cost}). For the other schemes the server needs under 2~ms
+on average, and the rest is transfer and decryption. Relative to RND, lookup
+time is $0.06 + 0.95f$, where $f$ is the number of rows sent divided by the
+10,000 real rows ($R^2=0.996$ over 55 scheme and key pairs). Padded TAG$_2$ is
+1.8$\times$ faster than RND and 12$\times$ slower than DET. With padding, a
+larger $b$ lowers the time to about 24~ms, but the table grows to 5--9 times the
+size of the unpadded one.
+
+\paragraph{A short tag can lose its index.}
+In 30 of 100 TAG$_2$ lookups the planner chose a sequential scan. These are the
+lookups whose tag covered 49\% of the table or more; up to 40\% it used the
+index. A rare country is affected too when it shares a tag with a frequent one.
+Padded lookups always used the index, because decoys enlarge the table while a
+group holds at most a quarter of it. Padding costs I/O instead: after a restart (one key),
+a lookup of the most common country reads 78 pages with DET, 94 with TAG$_2$,
+212 with padded TAG$_2$ and 844 with padded TAG$_5$.
+
+\paragraph{Baselines matter.}
+In our first run the DET index looked 2.7 times smaller than the plaintext one.
+The cause was the column type: B-tree deduplication is disabled for
+\texttt{char(2)}. Against a \texttt{text} column the two sizes are about equal.
+
+\paragraph{Threats to validity.}
+(1)~The laptop's speed changed by a factor of two between keys, so we compare
+schemes by ratios under the same key. (2)~The client is single-threaded Python
+on the same machine; a faster client or a real network would change the cost
+per row. (3)~After a restart only PostgreSQL's buffer pool is empty; the
+operating system's cache is not. (4)~Server times and plans come from one
+\texttt{EXPLAIN ANALYZE} per lookup. (5)~One table size, one skew and five keys:
+padded TAG$_2$ stored 2.11$\times$ the rows here and 1.85$\times$ over the ten
+keys of Table~\ref{tab:padding}. (6)~We did not time inserts, where the rewrite
+pays $2^b$ row writes.
+
+\paragraph{Reproducibility.}
+\texttt{make up} starts the database and \texttt{make tag-cost} reruns this
+section. Raw results are in \texttt{results/}. Continuous integration rebuilds
+the database, runs all tests, and checks that predictions precede results.
