@@ -13,8 +13,9 @@ If a client encrypts a column before it reaches the database, the database admin
 anyone who steals a backup can no longer read it. But the choice of encryption also decides
 whether the column can still be indexed:
 
-- **Random encryption (RND)** gives a different ciphertext every time. Nothing leaks, and nothing
-  can be indexed: every lookup fetches and decrypts the whole table.
+- **Random encryption (RND)** gives a different ciphertext every time, hiding the equality and
+  frequency patterns of the tested column. A ciphertext index cannot support equality lookup on
+  the original value, so our implementation fetches and decrypts the whole table.
 - **Deterministic encryption (DET)**, as in CryptDB, gives the same ciphertext for the same value.
   A B-tree works as usual, but the server sees how often each value occurs, and Naveed et al.
   showed that frequencies alone are enough to decode real data.
@@ -25,7 +26,7 @@ measured it in an unmodified PostgreSQL 16 on a skewed `country` column (10,000 
 
 ## Main results
 
-| Scheme | Rows the best attack recovers | Rows sent per lookup | Lookup time | Storage |
+| Scheme | Strongest recorded recovery score | Rows sent per lookup | Lookup time | Stored-row factor |
 |---|---|---|---|---|
 | DET | 92% | 500 | 3.4 ms | 1× |
 | TAG, b = 8 | 99% | 540 | 7.2 ms | 1× |
@@ -34,31 +35,36 @@ measured it in an unmodified PostgreSQL 16 on a skewed `country` column (10,000 
 | RND | 27.5% (chance) | 10,000 | 70.1 ms | 1× |
 
 Chance means always guessing the most common country (about 28% of rows). Recovery comes from
-experiments 01 and 05, lookup times from experiment 06 (means over 5 keys, warm cache, end to
-end). For padded TAG the raw mean is 10.7%, below chance, because matching equal-sized groups to
-countries is a random guess; we count every run as at least chance.
+experiments 01 and 05. The DET and RND rows use the measured A1 baseline; a DET A3 result has
+not been measured. Lookup times come from experiment 06 (means over 5 keys, warm cache, end to
+end). The stored-row factor is relative to the number of real rows, with padded storage from
+experiment 05 (10 keys and samples). At b = 2, padded TAG with rewrite has a raw mean recovery
+of 10.7% (range 0–44.2%); counting each run as at least chance gives 29.5% against the 27.9%
+reference.
 
 ![Leakage against lookup cost](paper/figures/05-tradeoff.png)
 
 What we learned:
 
-1. **PostgreSQL hands out the DET histogram by itself.** After `ANALYZE`, `pg_stats` lists every
-   ciphertext with its frequency, so the attacker gets the histogram without scanning the table.
+1. **PostgreSQL exposes the DET histogram on our test data.** After `ANALYZE`, `pg_stats` lists the
+   ciphertext frequencies for the tested low-cardinality column without scanning the table.
    A frequency attack on it recovers 92% of rows (we predicted 91%).
 2. **Short tags help against a snapshot, not against inserts.** TAG_b stores the value with RND
    and indexes the first b bits of an HMAC of the value. Countries share tags, so the server
    only sees merged counts. But an attacker who can insert rows watches which tag count grows
    and learns the whole grouping: 51% of rows at b = 2, 99% at b = 8.
-3. **Padding the tag groups closes that gap.** Every tag group is filled with decoy rows up to
+3. **Padding with rewrite reduces measured recovery.** Each padded tag group is filled with decoy rows up to
    the size of the largest one, and an insert either overwrites a decoy of its group or adds a
-   row to every group. All three attackers we built stay close to chance, for 1.85× storage.
+   row to every group. At b = 2, the strongest recorded score for padding with rewrite stays close
+   to chance across the tested runs, for 1.85× stored rows on average.
 4. **The storage engine leaked twice, after the encryption was already right.** Our first padded
    table stored the decoys after the real rows, so the physical row order (`ctid`) separated
    them. And overwriting a decoy is an `UPDATE`: MVCC gives the new row version a fresh `xmin`
    in the inserted value's group. The fix is to shuffle rows on load and to rewrite one row per
    group on every insert.
-5. **With padding, a larger b buys nothing.** The protection comes from the padding, and padding
-   all 2^b groups costs 10.6× storage at b = 5. b = 2 is the point we recommend.
+5. **With padding, larger tags showed no clear privacy gain on the tested runs.** They can reduce
+   lookup latency, while padding all 2^b groups costs 10.6× stored rows at b = 5. We recommend
+   b = 2 for its lower storage cost on our data.
 
 ## Schemes
 
@@ -81,6 +87,9 @@ decrypts them and drops the other countries and the decoys. No lookup in our exp
 | A1 | stolen backup, curious DBA | every row, indexes, `pg_stats`, once | nothing, offline |
 | A2 | live observer | the same, over time, including row versions | watch |
 | A3 | user of the application | what A2 sees | insert rows and watch what changes |
+
+The results report A1 and A3, including a separate A3 condition with row-version visibility.
+There is no standalone measured A2 recovery rate.
 
 ## Method
 
