@@ -14,9 +14,9 @@ explains our own part and one other member's part). All numbers below are from `
    Short tags merge countries; the client drops false positives. Exact lookups, but an
    attacker who can insert rows still recovers 51% (b = 2) to 99% (b = 8).
 4. **Defense 2, padded TAG_b with rewrite.** Every tag group padded to the same size with decoy
-   rows, and one row per group re-encrypted on every insert. At **b = 2** every attacker we
-   measured drops **below chance (11% vs 28%)**, for **1.85× storage** and about 1.7× the rows
-   per lookup of plain TAG_2.
+   rows, and one row per group re-encrypted on every insert. At **b = 2** no attacker we
+   measured does better than **chance** (guessing the most common country, 28%): following
+   the tags gives 11%. Cost: **1.85× storage** and about 1.7× the rows per lookup of plain TAG_2.
 5. **Trade-off.** One figure: `paper/figures/05-tradeoff.png` (below).
 
 ## Setup (for the "what we built" slide)
@@ -74,7 +74,9 @@ countries sit alone in their tag (= leak like DET). Figure: `paper/figures/03-ta
 | 8 | padded + rewrite (occupied groups) | 5.45× | 6% | 6% | 6% | 2,824 |
 
 - Below chance is expected: with equal group sizes, matching groups to countries is a random
-  guess. The best real strategy is then to ignore the tags and guess the top country (28%).
+  guess. The best real strategy is then to ignore the tags and guess the top country (28%), so
+  say "no better than chance", not "better than random encryption". Single runs vary a lot
+  (0% to 44% at b = 2): one lucky match of the top country is worth 28 points.
 - Padding **without** rewrite fails against row versions: overwriting a decoy is an UPDATE,
   and the new row version (`xmin`) sits in the inserted country's group.
 - A bug we found and fixed: decoys were first written after the real rows, so reading the
@@ -89,9 +91,10 @@ countries sit alone in their tag (= leak like DET). Figure: `paper/figures/03-ta
 `paper/figures/05-tradeoff.png`, made by `uv run python experiments/05_tradeoff_figure.py`
 from `results/01_frequency_attack.csv` and `results/05_padded_tag.csv`. Reading it:
 x = rows sent to the client per lookup (cost), y = rows recovered by the strongest attacker we
-ran on that scheme (leakage). DET is top left (cheap, leaky), RND bottom right (safe, every
-lookup sends all 10,000 rows). TAG_b slides between them as *b* changes. Padded + rewrite sits
-**below chance at about half of RND's cost**; b = 2 is its cheapest point in storage.
+ran on that scheme (leakage), counted as at least chance, since an attacker can always just
+guess the top country. DET is top left (cheap, leaky), RND bottom right (safe, every lookup
+sends all 10,000 rows). TAG_b slides between them as *b* changes. Padded + rewrite sits **at
+chance, like RND, for about half of RND's cost**; b = 2 is its cheapest point in storage.
 
 ## What we do not hide (limitations slide)
 
