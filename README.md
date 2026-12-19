@@ -1,75 +1,176 @@
-# LREI-DB: Leakage-Resistant Encrypted Indexing (ADM project T11)
+# LREI-DB: leakage of indexes on encrypted columns in PostgreSQL
 
-ADM semester project, "Breaking and Defending Database Internals" (Cycle Ingénieur S3, Fall 2026).
+Semester project for Advanced Data Management (Cycle Ingénieur S3, Fall 2026), topic T11
+"Indexes on encrypted columns", course chapter 3 (indexing).
 
-**Question.** A column is encrypted *deterministically* so it can still be indexed. What does the
-index (and the ciphertext) reveal?
+**Paper:** [`paper/main.pdf`](paper/main.pdf) (4 pages) ·
+**LLM annex:** [`paper/llm-annex.tex`](paper/llm-annex.tex) ·
+**Team:** Malek Awlaqi, Younes Menfalouti, Youssef Aouzah, Imad Boutbaoucht
 
-**Seed papers.** Popa et al., *CryptDB*, SOSP 2011 · Naveed, Kamara, Wright, *Inference attacks on
-property-preserving encrypted databases*, CCS 2015. Course link: Ch3 Indexing.
+## The question
 
-**Our angle (draft, see [teammates.md](teammates.md)).** Deterministic encryption keeps the
-index usable but leaks value frequencies. We want to keep the encryption **random** and add a very
-faint signal (a short keyed tag, possibly noisy) that the index can use but that is as hard as
-possible to exploit, then **measure the trade-off** between leakage and index usefulness against
-several attacks. The seed papers are a starting point, not a limit.
+If a client encrypts a column before it reaches the database, the database administrator and
+anyone who steals a backup can no longer read it. But the choice of encryption also decides
+whether the column can still be indexed:
 
-**Setup.** `customers.country` from `adm_lab` (10,000 rows, 5 countries) is encrypted client-side
-under two schemes, and the key never reaches PostgreSQL:
+- **Random encryption (RND)** gives a different ciphertext every time. Nothing leaks, and nothing
+  can be indexed: every lookup fetches and decrypts the whole table.
+- **Deterministic encryption (DET)**, as in CryptDB, gives the same ciphertext for the same value.
+  A B-tree works as usual, but the server sees how often each value occurs, and Naveed et al.
+  showed that frequencies alone are enough to decode real data.
 
-| Table | Scheme | Index on `country_ct` |
+We wanted to know how much of the index we can keep while giving the attacker less, and we
+measured it in an unmodified PostgreSQL 16 on a skewed `country` column (10,000 customers,
+20 countries, Zipf distribution).
+
+## Main results
+
+| Scheme | Rows the best attack recovers | Rows sent per lookup | Lookup time | Storage |
+|---|---|---|---|---|
+| DET | 92% | 500 | 3.4 ms | 1× |
+| TAG, b = 8 | 99% | 540 | 7.2 ms | 1× |
+| TAG, b = 2 | 51% | 3,056 | 25.4 ms | 1× |
+| **Padded TAG, b = 2, with rewrite** | **29.5%** (close to chance) | 5,283 | 40.5 ms | 1.85× |
+| RND | 27.5% (chance) | 10,000 | 70.1 ms | 1× |
+
+Chance means always guessing the most common country (about 28% of rows). Recovery comes from
+experiments 01 and 05, lookup times from experiment 06 (means over 5 keys, warm cache, end to
+end). For padded TAG the raw mean is 10.7%, below chance, because matching equal-sized groups to
+countries is a random guess; we count every run as at least chance.
+
+![Leakage against lookup cost](paper/figures/05-tradeoff.png)
+
+What we learned:
+
+1. **PostgreSQL hands out the DET histogram by itself.** After `ANALYZE`, `pg_stats` lists every
+   ciphertext with its frequency, so the attacker gets the histogram without scanning the table.
+   A frequency attack on it recovers 92% of rows (we predicted 91%).
+2. **Short tags help against a snapshot, not against inserts.** TAG_b stores the value with RND
+   and indexes the first b bits of an HMAC of the value. Countries share tags, so the server
+   only sees merged counts. But an attacker who can insert rows watches which tag count grows
+   and learns the whole grouping: 51% of rows at b = 2, 99% at b = 8.
+3. **Padding the tag groups closes that gap.** Every tag group is filled with decoy rows up to
+   the size of the largest one, and an insert either overwrites a decoy of its group or adds a
+   row to every group. All three attackers we built stay close to chance, for 1.85× storage.
+4. **The storage engine leaked twice, after the encryption was already right.** Our first padded
+   table stored the decoys after the real rows, so the physical row order (`ctid`) separated
+   them. And overwriting a decoy is an `UPDATE`: MVCC gives the new row version a fresh `xmin`
+   in the inserted value's group. The fix is to shuffle rows on load and to rewrite one row per
+   group on every insert.
+5. **With padding, a larger b buys nothing.** The protection comes from the padding, and padding
+   all 2^b groups costs 10.6× storage at b = 5. b = 2 is the point we recommend.
+
+## Schemes
+
+| Table | Scheme | Index |
 |---|---|---|
-| `public.customers` | plaintext (baseline) | can be added |
+| `public.customers` | plaintext (course data) | can be added |
 | `t11.customers_rnd` | AES-256-GCM, random nonce | useless |
-| `t11.customers_det` | AES-256-SIV, deterministic | B-tree |
+| `t11.customers_det` | AES-256-SIV, deterministic | B-tree on the ciphertext |
+| `t11.customers_tag` | AES-256-GCM + first b bits of HMAC-SHA256 | B-tree on the tag |
+| built by experiment 05 | TAG + decoy rows, equal tag groups | B-tree on the tag |
 
-## Quick start
+Keys never reach PostgreSQL. TAG keys are derived from the master key with HKDF, separately
+from the RND and DET keys. A tag lookup returns every row of the tag's group; the client
+decrypts them and drops the other countries and the decoys. No lookup in our experiments missed a row.
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/).
+## Attackers
+
+| | Who | Sees | Can do |
+|---|---|---|---|
+| A1 | stolen backup, curious DBA | every row, indexes, `pg_stats`, once | nothing, offline |
+| A2 | live observer | the same, over time, including row versions | watch |
+| A3 | user of the application | what A2 sees | insert rows and watch what changes |
+
+## Method
+
+The course asks us to predict before we measure. Every experiment has a file in
+[`predictions/`](predictions/) committed **before** its run, with the result added in a later
+commit. CI checks that order on every pull request. Wrong predictions are kept and explained.
+
+| # | Experiment | Run with | Owner |
+|---|---|---|---|
+| 01 | frequency attack on DET and RND, uniform and skewed data | `make demo` | Youssef |
+| 02 | cost of an equality lookup: plans, index size, cold and warm | `make cost` | Youssef |
+| 03 | how TAG groups countries, over many samples and keys | `experiments/03_*.py` | Malek |
+| 04 | TAG_b works: distinct tags, false positives, no misses | `experiments/04_tag_functional.py` | Younes |
+| 05 | padded TAG against the frequency and insert attackers, storage | `make pad` | Younes |
+| 06 | lookup cost and storage of TAG and padded TAG | `make tag-cost` | Youssef |
+
+Raw results are in [`results/`](results/), and the paper's tables are recomputed from these CSV
+files. `make tradeoff` redraws the figure above.
+
+## Running it
+
+You need Docker and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make setup      # Python deps
-make up         # PostgreSQL 16 + adm_lab + t11 schema (first start: 1-3 min)
-make check      # course env check -> "OK: your environment is ready"
-make load       # encrypt customers.country into t11.customers_rnd / _det
-make t11-check  # what the server sees: distinct ciphertexts, histogram, index plan
-make demo       # J2 prototype: frequency attack (RND vs DET, uniform vs skewed) -> % rows recovered
-uv run python -m t11.demo --pause   # presentation demo: storage, pg_stats, attack, tag search, padding
-make test       # unit tests
+make setup      # Python dependencies
+make up         # PostgreSQL 16 + adm_lab + our schema (first start: 1-3 min)
+make check      # course environment check, prints "OK: your environment is ready"
+make load       # encrypt customers.country into the RND, DET and TAG tables
+make t11-check  # what the server sees for each scheme
+
+uv run python -m t11.demo --pause   # live demo, 5 steps (below)
+
+make demo       # experiment 01
+make cost       # experiment 02 (restarts PostgreSQL)
+make pad        # experiment 05, about 1.5 min
+make tag-cost   # experiment 06 (restarts PostgreSQL)
+make tradeoff   # the trade-off figure
+make test       # unit tests, plus DB tests when the container is up
 ```
 
-Port 5432 already in use? Create `.env` with `ADM_PG_PORT=5433` (read by both Docker and Python).
-`make reset` wipes the volume and reloads everything. The client key is in `.t11_key` (gitignored),
-or you can pass it as hex in `T11_KEY`.
+The demo shows: (1) what the server stores under DET and TAG, (2) what `pg_stats` gives the
+attacker, (3) the frequency attack on DET and on tags, (4) a search through the tag index, and
+(5) an insert attacker against TAG and against padded TAG. The key is new on every run, so the
+numbers move a little.
+
+Port 5432 already taken? Put `ADM_PG_PORT=5433` in `.env` (read by Docker and Python).
+`make reset` wipes the volume and reloads everything. The client key is in `.t11_key`
+(gitignored), or pass it as hex in `T11_KEY`.
+
+## Repository layout
+
+```
+docker-compose.yml   PostgreSQL 16 (from the course adm_env), compose project "adm-t11"
+init/                course data, RND/DET schema, TAG schema
+scripts/             SQL run inside the container
+src/t11/             crypto schemes, TAG and padded TAG, attacks, loader, demo
+experiments/         one script per experiment, writes to results/
+predictions/         predictions, committed before each run
+results/             raw measurements (CSV)
+paper/               paper, LLM annex, figures, proposal
+docs/                defense design notes, presentation brief
+tests/               unit and database tests
+```
 
 ## CI
 
-Every push to `main` and every pull request runs [GitHub Actions](.github/workflows/ci.yml):
+Every push and pull request runs [GitHub Actions](.github/workflows/ci.yml): lint and lockfile
+check, unit tests on Python 3.11 and 3.12, a full PostgreSQL run (`make up`, `check`, `load`,
+then the database tests and quick runs of the experiments), and the project rules: no `.env`
+or `.t11_key` committed, and predictions committed before their results
+([check_predictions.py](.github/scripts/check_predictions.py)).
 
-| Job | What it checks |
-|---|---|
-| Lint and lockfile | `uv.lock` is in sync with `pyproject.toml`, `ruff check`, `ruff format --check` (`make lint` locally) |
-| Unit tests | `pytest -m "not db"` on Python 3.11 and 3.12 |
-| PostgreSQL integration | the real `make up` → `make check` (must print OK) → `make load` → `make t11-check`, then `tests/test_db.py`: dataset checksum, every row encrypted, random = all distinct, deterministic = same histogram as plaintext, decryption with the client key, index usable |
-| Project rules | no `.env` / `.t11_key` committed; on PRs, a prediction is never edited or deleted after it was committed, and its Result comes in a later commit than the prediction ([check_predictions.py](.github/scripts/check_predictions.py)) |
+## Limitations
 
-`make test` locally runs the DB tests too when the container is up and loaded, and skips them
-otherwise. In CI they cannot skip (`T11_REQUIRE_DB=1`). `make format` auto-fixes lint.
+- Padding does not hide the search pattern (which group a query reads), and repeated inserts of
+  one value can reveal how many decoys its group had left.
+- We checked row order and row versions, but not the WAL, dead tuples or index page splits.
+- The data is synthetic, with one size and one skew, on one laptop. The attackers are the ones
+  we built; a smarter one may do better. We did not time inserts.
 
-## Layout
+## References
 
-```
-docker-compose.yml   PostgreSQL 16 + pgvector (from the course adm_env), compose project "adm-t11"
-init/                01_adm_lab.sql (course data) · 02_t11_schema.sql (our tables)
-scripts/             SQL run inside the container (/scripts)
-src/t11/             config, crypto schemes, loader
-experiments/         one script per experiment -> results/
-predictions/         predictions committed BEFORE each run (see predictions/README.md)
-results/ figures/    raw measurements and the paper figures
-paper/               4-page IEEE/ACM paper + LLM annex
-tests/               unit tests
-```
+- R. A. Popa et al. CryptDB: protecting confidentiality with encrypted query processing. SOSP 2011.
+- M. Naveed, S. Kamara, C. V. Wright. Inference attacks on property-preserving encrypted databases. CCS 2015.
+- E. Damiani et al. Balancing confidentiality and efficiency in untrusted relational DBMSs. CCS 2003.
+- S. Cui et al. Privacy-preserving searchable databases with controllable leakage. arXiv 1909.11624.
+- S. Han et al. Veil: a storage and communication efficient volume-hiding algorithm. Proc. ACM Manag. Data, 2023.
+
+The full list is in the paper.
 
 ## Ethics
 
-All attacks run only on this local Docker setup.
+All attacks run only against our own local Docker database.
