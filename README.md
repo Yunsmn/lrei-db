@@ -35,8 +35,8 @@ measured it in an unmodified PostgreSQL 16 on a skewed `country` column (10,000 
 | RND | 27.5% (chance) | 10,000 | 70.1 ms | 1× |
 
 Chance means always guessing the most common country (about 28% of rows). Recovery comes from
-experiments 01 and 05. The DET and RND rows use the measured A1 baseline; a DET A3 result has
-not been measured. Lookup times come from experiment 06 (means over 5 keys, warm cache, end to
+experiments 01 and 05. The DET and RND rows use the measured A1 baseline. An insert attacker on DET
+recovers 100% of rows in 10 of 10 runs (experiment 07). Lookup times come from experiment 06 (means over 5 keys, warm cache, end to
 end). The stored-row factor is relative to the number of real rows, with padded storage from
 experiment 05 (10 keys and samples). At b = 2, padded TAG with rewrite has a raw mean recovery
 of 10.7% (range 0–44.2%); counting each run as at least chance gives 29.5% against the 27.9%
@@ -105,6 +105,7 @@ commit. CI checks that order on every pull request. Wrong predictions are kept a
 | 04 | TAG_b works: distinct tags, false positives, no misses | `experiments/04_tag_functional.py` | Younes |
 | 05 | padded TAG against the frequency and insert attackers, storage | `make pad` | Younes |
 | 06 | lookup cost and storage of TAG and padded TAG | `make tag-cost` | Youssef |
+| 07 | insert attacker on DET | `make det-insert` | Younes |
 
 Raw results are in [`results/`](results/), and the paper's tables are recomputed from these CSV
 files. `make tradeoff` redraws the figure above.
