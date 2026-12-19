@@ -6,7 +6,9 @@
 \paragraph{Setup.}
 We use synthetic customer records. The observer knows the distribution of the
 tested attribute and sees the server's ciphertexts, indexes, and statistics.
-Encryption keys stay on the client.
+Encryption keys stay on the client. The later evaluation considers a snapshot
+observer (A1) and an observer with the ability to insert records (A3), including
+a variant with visibility of row versions.
 
 \paragraph{Encryption baselines.}
 Table~\ref{tab:baseline-recovery} reports the share of rows recovered in two
@@ -59,3 +61,13 @@ The share of distinct country values in mixed buckets was 95--100\% at 2 bits,
 60--90\% at 4 bits, and 0--10\% at 8 bits. These counts describe grouping.
 Estimating plaintext recovery requires separate measurements. All 90
 run-and-tag-size combinations had zero lookup false negatives.
+
+\paragraph{Recovery with padding.}
+Experiment 05 measures A1 and A3 on ten keys and skewed samples for each tag
+size and variant. For the trade-off figure, each run uses the largest of the
+recorded recovery rates and its largest-class reference (mean 27.88\%).
+At 2 bits, unpadded TAG has a mean score of 51.27\%, padding alone 32.81\%,
+and padding with rewrite 29.53\%. The rewrite condition has a raw mean of
+10.66\%, with a range of 0--44.22\%. These results put the aggregate score
+close to the majority-class reference, with occasional higher individual
+scores. They quantify the tested conditions.
