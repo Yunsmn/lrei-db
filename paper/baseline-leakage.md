@@ -62,6 +62,14 @@ groups; estimates across keys and estimates of plaintext recovery would require 
 The [TAG grouping figure](https://github.com/Yunsmn/lrei-db/blob/c542ef349ac2e5d25f278e8b426367884d4bf15c/paper/figures/03-tag-grouping.png)
 shows the mean and range across the repeated samples.
 
+A [follow-up audit across 20 fixture keys](../predictions/03-tag-key-audit.md) varied both the
+synthetic sample and key per run. The mean singleton value shares at 2, 3, 4, 5, and 8 bits
+were 0.50%, 8.25%, 28.00%, 51.25%, and 94.50%, respectively. At 2 bits, singleton buckets
+contained an average of 0.51% of uniform rows and 0.25% of Zipf rows. At 8 bits, these
+shares averaged 94.55% and 91.33%. The [200 aggregate records](../results/03_tag_key_audit.csv)
+preserve the per-run values and row shares for both distributions. The
+[five-length figure](figures/03-tag-key-grouping.png) shows the means and observed ranges.
+
 ## Recorded recovery with padded TAG
 
 Experiment 05 (Younes, PR #20) extends the evaluation to unpadded TAG, padded TAG, and padded TAG
