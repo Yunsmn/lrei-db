@@ -66,7 +66,9 @@ shows the mean and range across the repeated samples.
 
 Experiment 05 (Younes, PR #20) extends the evaluation to unpadded TAG, padded TAG, and padded TAG
 with rewrite, on ten keys and skewed synthetic samples per setting. A1 is the snapshot observer.
-A3 includes write access, with a separate condition for visibility of row versions. The
+A2 is the live database observer. A3 additionally has write access through the application,
+with a separate condition for visibility of row versions. Experiment 05 reports A1 and A3
+and has no standalone A2 recovery rate. The
 [trade-off figure](figures/05-tradeoff.png) uses the maximum of each run's reported recovery rates
 and its largest-class reference, as established in PR #24.
 
@@ -85,6 +87,13 @@ has a raw measured recovery mean of 10.66%, with an observed range of 0% to 44.2
 the trade-off figure is 29.53%, close to the reference, with occasional observations above it.
 These summaries were independently checked from the committed aggregate CSV. The original
 measurements and implementation are credited to experiment 05.
+
+The [combined summary CSV](../results/03_recovery_summary.csv) contains the means, medians,
+ranges, and largest-class references for the recorded baseline and padding results, separated
+by dataset, variant, tag length, padding scope, and observer condition. `strongest_reported` is the maximum
+of the three reported rates within each run. `tradeoff_score` also includes the largest-class
+reference. Distinct-value recovery is available for experiment 01 only. Regenerate the table
+with `uv run python experiments/03_summarize_recorded_results.py`.
 
 Sources: [experiment 05 data](../results/05_padded_tag.csv),
 [experiment notes](../predictions/05-padded-tag.md), and the
