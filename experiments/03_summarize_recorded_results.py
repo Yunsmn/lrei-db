@@ -41,7 +41,11 @@ def percentage(value: str | float) -> float:
     return result
 
 
-def summarize(baseline: Path, padded: Path) -> list[dict]:
+def summarize(
+    baseline: Path,
+    padded: Path,
+    det_insert: Path = ROOT / "results/07_det_insert_attack.csv",
+) -> list[dict]:
     groups = defaultdict(dict)
 
     def add(key, run, score, chance, values=None):
@@ -77,6 +81,19 @@ def summarize(baseline: Path, padded: Path) -> list[dict]:
         for method, score in scores.items():
             add((*key, method), row["run"], score, chance)
 
+    for row in read_records(det_insert):
+        dataset = f"zipf s={float(row['s']):g} k={row['k']}"
+        key = (row["experiment"], dataset, "deterministic", "", "false", "")
+        add((*key, "A1"), row["run"], row["a1_recovered_pct"], row["chance_pct"])
+        identified = 100 * int(row["ciphertexts_identified"]) / int(row["k"])
+        add(
+            (*key, "A3_count"),
+            row["run"],
+            row["a3_recovered_pct"],
+            row["chance_pct"],
+            percentage(identified),
+        )
+
     result = []
     for key, observations in sorted(groups.items()):
         scores, chances, values = zip(*observations.values(), strict=True)
@@ -98,10 +115,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, default=ROOT / "results/01_frequency_attack.csv")
     parser.add_argument("--padded", type=Path, default=ROOT / "results/05_padded_tag.csv")
+    parser.add_argument(
+        "--det-insert", type=Path, default=ROOT / "results/07_det_insert_attack.csv"
+    )
     parser.add_argument("--out", type=Path, default=ROOT / "results/03_recovery_summary.csv")
     args = parser.parse_args()
     try:
-        rows = summarize(args.baseline, args.padded)
+        rows = summarize(args.baseline, args.padded, args.det_insert)
     except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
         parser.error(f"invalid or incomplete recorded measurements: {exc}")
     with args.out.open("w", encoding="utf-8", newline="") as stream:

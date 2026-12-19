@@ -78,3 +78,5 @@ experiment,dataset,scheme,tag_bits,padded,groups_padded,method,runs,mean_rows_re
 05_padded_tag,zipf s=1 k=20,tag,8,false,,A3_row_versions,10,98.59,98.30,96.51,100.00,27.88,
 05_padded_tag,zipf s=1 k=20,tag,8,false,,strongest_reported,10,98.59,98.30,96.51,100.00,27.88,
 05_padded_tag,zipf s=1 k=20,tag,8,false,,tradeoff_score,10,98.59,98.30,96.51,100.00,27.88,
+07_det_insert_attack,zipf s=1 k=20,deterministic,,false,,A1,10,87.24,88.06,80.81,93.80,27.88,
+07_det_insert_attack,zipf s=1 k=20,deterministic,,false,,A3_count,10,100.00,100.00,100.00,100.00,27.88,100.00
