@@ -5,7 +5,7 @@ PSQL := docker compose exec postgres psql -U adm adm_lab
 # non-interactive variant for scripts (also works in CI, where there is no TTY); stops on SQL errors
 PSQL_RUN := docker compose exec -T postgres psql -U adm adm_lab -v ON_ERROR_STOP=1
 
-.PHONY: setup up down reset psql check t11-check load demo cost cost-quick pad tradeoff test lint format
+.PHONY: setup up down reset psql check t11-check load demo cost cost-quick pad tag-cost tradeoff test lint format
 
 setup:            ## install Python deps into .venv
 	uv sync
@@ -39,6 +39,9 @@ cost-quick:       ## experiment 02 smoke run as in CI (3 reps, 2 values), result
 
 pad:              ## experiment 05: padded TAG_b vs frequency and insert attackers, storage
 	uv run python experiments/05_padded_tag.py
+
+tag-cost:         ## experiment 06: lookup cost and storage of TAG_b and padded TAG_b (restarts postgres)
+	uv run python experiments/06_tag_cost.py
 
 tradeoff:         ## figure: leakage vs lookup cost for every scheme -> paper/figures/05-tradeoff.png
 	uv run python experiments/05_tradeoff_figure.py
