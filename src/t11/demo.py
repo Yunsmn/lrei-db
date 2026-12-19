@@ -3,12 +3,13 @@
 Usage:  uv run python -m t11.demo [--pause]
 Needs:  make up  (PostgreSQL running). Uses its own tables t11.demo_*, nothing else is touched.
 
-Four steps on 10,000 customers with a skewed country (Zipf over 20 countries) and a fresh key:
+Five steps on 10,000 customers with a skewed country (Zipf over 20 countries) and a fresh key:
   1. what the server stores, deterministic vs TAG_b
   2. what pg_stats hands the attacker (no table scan)
   3. the frequency attack on deterministic encryption and on tags (one run, illustration only;
      the measured results are the experiments)
   4. a search for MA through the tag index: rows returned, false positives dropped
+  5. an attacker who can insert rows: TAG_b shows the group of the new row, padding hides it
 """
 
 import argparse
@@ -24,6 +25,8 @@ from t11.crypto import ciphers_from_master
 from t11.data import sample, zipf_pmf
 from t11.load import copy_rows
 from t11.tag import TagCipher
+from t11.tag_pad import group_tags, insert
+from t11.tag_pad import load as load_padded
 from t11.tag_store import create_table, load, lookup
 
 ROWS = 10_000
@@ -31,6 +34,8 @@ K = 20
 SEED = 1
 DET_TABLE = "t11.demo_det"
 TAG_BITS = (2, 4)
+PAD_TABLE = "t11.demo_pad2"
+INSERTS = ("MA", "US")
 SHOW = ("MA", "MA", "FR", "ES", "US")
 
 
@@ -131,6 +136,68 @@ def show_search(conn, truth: list[str], master: bytes) -> None:
     print(f"MA rows kept: {len(result.ids)}  (true count: {real}, missed: {missed})")
 
 
+def group_sizes(conn, table: str, bits: int) -> list[int]:
+    counts = conn.execute(f"SELECT country_tag, count(*) FROM {table} GROUP BY 1").fetchall()
+    sizes = {bytes(t): n for t, n in counts}
+    return [sizes.get(tag, 0) for tag in group_tags(bits)]
+
+
+def watch_insert(conn, table: str, bits: int, do_insert) -> tuple[list[int], list[bool]]:
+    """What an insert attacker sees: growth of each group, and which groups were written (xmin)."""
+    before = group_sizes(conn, table, bits)
+    since = conn.execute("SELECT txid_current() % 4294967296").fetchone()[0]
+    do_insert()
+    growth = [a - b for a, b in zip(group_sizes(conn, table, bits), before, strict=True)]
+    rows = conn.execute(
+        f"SELECT DISTINCT country_tag FROM {table} WHERE xmin::text::bigint > %s", (since,)
+    ).fetchall()
+    written = {bytes(t) for (t,) in rows}
+    return growth, [tag in written for tag in group_tags(bits)]
+
+
+def insert_tagged(conn, table: str, cipher: TagCipher, value: str) -> None:
+    row_id = conn.execute(f"SELECT max(id) + 1 FROM {table}").fetchone()[0]
+    row = (row_id, f"c{row_id}", *cipher.encrypt(value))
+    conn.execute(f"INSERT INTO {table} VALUES (%s, %s, %s, %s)", row)
+
+
+def show_padding(conn, truth: list[str], master: bytes) -> None:
+    bits = TAG_BITS[0]
+    cipher = TagCipher(master, bits)
+    table = tag_table(bits)
+    loaded = load_padded(conn, PAD_TABLE, truth, cipher)
+    names = [format(g, f"0{bits}b") for g in range(2**bits)]
+    print(f"{'rows per tag group':<24}" + "".join(f"{n:>8}" for n in names))
+    for label, name in ((f"TAG b={bits}", table), (f"padded TAG b={bits}", PAD_TABLE)):
+        print(f"{label:<24}" + "".join(f"{n:>8}" for n in group_sizes(conn, name, bits)))
+    print(f"Decoy rows make all groups equal: {loaded.overhead:.2f}x the rows with this key.")
+
+    print("\nThe attacker gets one known customer inserted and compares before and after:")
+    for value in INSERTS:
+        seen = (
+            ("TAG", watch_insert(
+                conn, table, bits, lambda v=value: insert_tagged(conn, table, cipher, v))),
+            ("padded", watch_insert(
+                conn, PAD_TABLE, bits,
+                lambda v=value: insert(
+                    conn, PAD_TABLE, cipher, v, group_tags(bits), rewrite_all=True))),
+        )  # fmt: skip
+        for label, (growth, written) in seen:
+            # the attacker learns the group only when exactly one group stands out
+            single = growth if sum(map(bool, growth)) == 1 else written
+            leak = f"{value} is in group {names[[bool(x) for x in single].index(True)]}"
+            verdict = leak if sum(map(bool, single)) == 1 else "cannot tell the group"
+            print(
+                f"  insert {value}, {label:<7} growth {growth}, "
+                f"groups written {sum(written)}/{len(written)} -> {verdict}"
+            )
+
+    result = lookup(conn, PAD_TABLE, cipher, "MA")
+    real = sum(v == "MA" for v in truth) + INSERTS.count("MA")
+    print(f"\nSearching MA still works: {result.candidates} rows returned, {len(result.ids)} kept")
+    print(f"(true count: {real}). Cost: more rows stored and returned.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pause", action="store_true", help="wait for Enter between steps")
@@ -150,6 +217,8 @@ def main() -> int:
             show_attack(conn, truth, pmf)
             step("4. Searching for MA with the tag", args.pause)
             show_search(conn, truth, master)
+            step("5. Padding against an attacker who inserts rows", args.pause)
+            show_padding(conn, truth, master)
     except psycopg.OperationalError as exc:
         print(f"Cannot reach PostgreSQL ({exc}). Start it with: make up", file=sys.stderr)
         return 1
