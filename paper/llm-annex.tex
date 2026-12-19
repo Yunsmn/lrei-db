@@ -1,0 +1,57 @@
+% Annex: use of LLMs. Each member completes their own part before the hand-in.
+% Build: cd paper && latexmk -pdf llm-annex.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{lmodern,enumitem,microtype}
+\setlist{nosep}
+\newcommand{\todo}[1]{\textbf{[TO COMPLETE: #1]}}
+\begin{document}
+\begin{center}{\large\bfseries LREI-DB, Annex: Use of LLMs}\\
+ADM Semester Project, Topic T11\end{center}
+
+\section*{Rules we followed}
+Every experiment has a prediction committed to git before its run, and the result in a later
+commit. CI checks this order. Numbers in the paper come from the CSV files in \texttt{results/},
+not from an LLM.
+
+\section*{Youssef Aouzah (build and evaluation)}
+\begin{itemize}
+\item \textbf{Code:} an LLM coding assistant drafted the CI workflow, the frequency attack
+prototype (experiment 01), the two cost runners (experiments 02 and 06) and their tests.
+\item \textbf{Predictions and results:} it drafted the reasoning in the prediction files 01, 02 and 06
+and the analysis of the results.
+\item \textbf{Paper:} it drafted the cost section, the introduction, the related work and the conclusion,
+and condensed the team's sections into four pages.
+\item \textbf{References:} it looked up authors, titles, venues and years in Crossref and on the
+publishers' or authors' pages. The related claims about Cui et al., Veil and Abdelraheem et al. were
+checked against the papers' text or abstract.
+\item \textbf{Checks:} tests with a real database, CI, reviews by teammates, and a script that recomputes
+the result tables of the paper from the CSV files.
+\end{itemize}
+
+\section*{A case where the LLM was wrong}
+For experiment 02, the prediction drafted with the LLM said that PostgreSQL would use a
+\emph{sequential scan} for common countries (28\% to 6\% of the rows). The argument was that the matching rows
+are spread over nearly all the pages of a small table, so an index saves no reads
+(\texttt{predictions/02-cost.md}).
+
+PostgreSQL used a \emph{bitmap heap scan} for every country. Forcing the other plan gave the
+reason: the bitmap plan costs 159.9 and the sequential scan 189.0. The reasoning had only counted page
+reads. A sequential scan also pays CPU cost to test all 10,000 rows, while the bitmap scan rechecks only the
+matching ones. On a table this small, the CPU term decides.
+
+The same file predicted equal index sizes for DET and plaintext. The plaintext index was 2.7 times larger,
+because B-tree deduplication is disabled for \texttt{char(n)}. The LLM had not considered the column type. We
+found the cause with \texttt{pageinspect} and added a \texttt{text} baseline.
+
+\section*{Malek Awlaqi (attacks)}
+\todo{Malek: tools used, for what, how the output was checked}
+
+\section*{Younes Menfalouti (defense)}
+\todo{Younes: tools used, for what, how the output was checked}
+
+\section*{Imad}
+\todo{Imad: tools used, for what, how the output was checked; or remove this section}
+\end{document}
