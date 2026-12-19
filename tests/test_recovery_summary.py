@@ -17,7 +17,7 @@ def test_recorded_summary_matches_sources():
         assert list(csv.DictReader(stream)) == [
             {key: str(value) for key, value in row.items()} for row in records
         ]
-    assert len(records) == 79
+    assert len(records) == 81
     baseline = [row for row in records if row["method"] == "reported"]
     assert len(baseline) == 4
     assert all(row["runs"] == 5 for row in baseline)
@@ -32,6 +32,18 @@ def test_recorded_summary_matches_sources():
     assert rewrite["tradeoff_score"]["mean_rows_recovered_pct"] == "29.53"
     assert rewrite["tradeoff_score"]["mean_chance_pct"] == "27.88"
     assert rewrite["A1"]["mean_values_recovered_pct"] == ""
+
+    det_insert = {
+        row["method"]: row for row in records if row["experiment"] == "07_det_insert_attack"
+    }
+    assert set(det_insert) == {"A1", "A3_count"}
+    assert det_insert["A1"]["mean_rows_recovered_pct"] == "87.24"
+    assert det_insert["A1"]["min_rows_recovered_pct"] == "80.81"
+    assert det_insert["A1"]["max_rows_recovered_pct"] == "93.80"
+    assert det_insert["A1"]["mean_values_recovered_pct"] == ""
+    assert det_insert["A3_count"]["mean_rows_recovered_pct"] == "100.00"
+    assert det_insert["A3_count"]["min_rows_recovered_pct"] == "100.00"
+    assert det_insert["A3_count"]["mean_values_recovered_pct"] == "100.00"
 
 
 def test_baseline_tied_scores_and_value_recovery():

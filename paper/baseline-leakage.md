@@ -37,6 +37,13 @@ samples of the skewed dataset.
 Sources: [experiment 01 data](../results/01_frequency_attack.csv) and
 [experiment notes](../predictions/01-frequency-attack.md).
 
+Younes's follow-up in [experiment 07](../predictions/07-det-insert-attack.md) used ten fresh keys
+and independently drawn 10,000-row Zipf samples. The recorded DET A1 mean was 87.24%, with a
+range of 80.81–93.80%. The measured DET A3 count-observer result was 100% in all ten runs,
+with all 20 ciphertext groups identified in each run. The mean largest-class reference was
+27.88%. These results come from [experiment 07](../results/07_det_insert_attack.csv), which
+was measured separately from the fixed-sample baseline in experiment 01.
+
 ## What the tagged lookup measurements establish
 
 The functional experiment reports tag buckets and lookup correctness over ten runs per tag size,
@@ -97,10 +104,11 @@ These summaries were independently checked from the committed aggregate CSV. The
 measurements and implementation are credited to experiment 05.
 
 The [combined summary CSV](../results/03_recovery_summary.csv) contains the means, medians,
-ranges, and largest-class references for the recorded baseline and padding results, separated
+ranges, and largest-class references for the recorded baseline, padding and DET A3 results, separated
 by dataset, variant, tag length, padding scope, and observer condition. `strongest_reported` is the maximum
 of the three reported rates within each run. `tradeoff_score` also includes the largest-class
-reference. Distinct-value recovery is available for experiment 01 only. Regenerate the table
+reference. Distinct-value recovery is available for experiment 01 and the recorded DET A3
+condition in experiment 07. Regenerate the table
 with `uv run python experiments/03_summarize_recorded_results.py`.
 
 Sources: [experiment 05 data](../results/05_padded_tag.csv),
