@@ -1,7 +1,9 @@
 """Plot the leakage/cost trade-off: every scheme as one point, from recorded results only.
 
 x: rows the client receives per equality lookup (mean over the 20 countries, log scale).
-y: share of rows recovered by the strongest attacker we measured on that scheme.
+y: share of rows recovered by the strongest attacker we measured on that scheme, never below
+   chance: an attacker can always ignore the ciphertexts and guess the top country (that is
+   also what the RND point is), so a run below chance counts as chance.
 Sources: results/01_frequency_attack.csv (DET, RND on Zipf data) and
 results/05_padded_tag.csv (TAG_b, padded TAG_b with and without rewrite, b = 2..8).
 """
@@ -48,7 +50,7 @@ def padded_points(rows: list[dict[str, str]]) -> dict[str, list[tuple[int, float
         runs[(r["variant"], int(r["tag_bits"]))].append(r)
     points: dict[str, list[tuple[int, float, float, float]]] = defaultdict(list)
     for (variant, bits), sel in sorted(runs.items()):
-        strongest = mean(max(float(r[a]) for a in ATTACKS) for r in sel)
+        strongest = mean(max(float(r["chance_pct"]), *(float(r[a]) for a in ATTACKS)) for r in sel)
         cost = mean(float(r["mean_candidates"]) for r in sel)
         points[variant].append((bits, cost, strongest, mean(float(r["overhead"]) for r in sel)))
     return points
@@ -95,7 +97,7 @@ def main() -> None:
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
     ax.yaxis.set_major_formatter(PercentFormatter())
     ax.set_xlabel("Rows sent to the client per lookup (mean over 20 countries, log scale)")
-    ax.set_ylabel("Rows recovered by the strongest attacker")
+    ax.set_ylabel("Rows recovered by the best attacker")
     ax.set_title("Leakage vs. lookup cost, 10,000 Zipf rows, 10 keys per point",
                  loc="left", weight="bold", fontsize=11)  # fmt: skip
     ax.spines[["top", "right"]].set_visible(False)
