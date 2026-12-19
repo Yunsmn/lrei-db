@@ -1,7 +1,8 @@
-"""Summarize TAG grouping on synthetic samples using the public test fixture key."""
+"""Summarize TAG grouping on synthetic samples using public test fixture keys."""
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
@@ -13,6 +14,7 @@ from t11.data import sample_datasets
 from t11.tag import MAX_BITS, MIN_BITS, TagCipher
 
 EXPERIMENT = "03_tag_bucket_audit"
+KEY_EXPERIMENT = "03_tag_key_audit"
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "vectors" / "tag_v1.json"
 FIELDS = (
@@ -46,15 +48,22 @@ def measure(values: list[str], tag: Callable[[str], bytes]) -> dict[str, int]:
 
 def measurements(args: argparse.Namespace) -> Iterator[dict[str, str | int | float]]:
     master = bytes.fromhex(json.loads(FIXTURE.read_text(encoding="utf-8"))["master_key_hex"])
-    ciphers = {bits: TagCipher(master, bits) for bits in dict.fromkeys(args.bits)}
+    fixed_ciphers = {bits: TagCipher(master, bits) for bits in dict.fromkeys(args.bits)}
     for skew in dict.fromkeys(args.skews):
         samples = sample_datasets(
             k=args.k, skew=skew, rows=args.rows, seed=args.seed, runs=args.runs
         )
         for run, (seed, values) in enumerate(samples, start=1):
+            ciphers = fixed_ciphers
+            if args.vary_fixture_key:
+                # Derive reproducible public testing keys only, independent of production keys.
+                fixture_key = hashlib.shake_256(
+                    b"lrei-db synthetic fixture audit v1|" + master + str(seed).encode("ascii")
+                ).digest(len(master))
+                ciphers = {bits: TagCipher(fixture_key, bits) for bits in fixed_ciphers}
             for bits, cipher in ciphers.items():
                 yield {
-                    "experiment": EXPERIMENT,
+                    "experiment": KEY_EXPERIMENT if args.vary_fixture_key else EXPERIMENT,
                     "run": run,
                     "seed": seed,
                     "k": args.k,
@@ -73,6 +82,9 @@ def main() -> int:
     parser.add_argument("--rows", type=int, default=10_000)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument(
+        "--vary-fixture-key", action="store_true", help="use a separate public fixture key per seed"
+    )
     parser.add_argument("--out", type=Path, help="CSV output path, defaults to stdout")
     args = parser.parse_args()
     if any(not MIN_BITS <= bits <= MAX_BITS for bits in args.bits):
