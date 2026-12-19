@@ -104,6 +104,10 @@ which is grouping, not recovery.
 - These are other keys and samples than experiment 05, so the rows per lookup differ a little.
 - Not measured: the cost of an insert.
 
+**07, insert attacker on DET (Younes), 10 keys and samples:** 20 inserts identify all 20
+ciphertexts, so A3 recovers **100%** of rows in all 10 runs. On the same tables the frequency
+attack averages 87.2% (80.8% to 93.8%). The 92% of experiment 01 is one sample, so say so if asked.
+
 ## The trade-off figure
 
 ![Leakage vs. lookup cost](../paper/figures/05-tradeoff.png)
