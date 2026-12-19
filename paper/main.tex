@@ -102,7 +102,7 @@ country.
 Scheme & Country column(s) & Index shows \\
 \midrule
 RND & AES-GCM, fresh nonce & (no useful index) \\
-DET & AES-SIV & count of each country \\
+DET & AES-SIV & count of each ciphertext \\
 TAG$_b$ & AES-GCM + $b$-bit HMAC tag & count of each tag group \\
 padded TAG$_b$ & same, plus decoy rows & equal groups \\
 \bottomrule
@@ -123,7 +123,8 @@ attacker sorts them and matches them by rank to the public distribution. On the
 Zipf sample this recovers \textbf{92.24\%} of the rows under DET
 (Table~\ref{tab:base}) and 15 of the 20 countries; the errors are rare countries with
 almost equal counts. Under RND, \texttt{pg\_stats} only reports that all values are
-distinct, and the attacker is left with chance. On the near-uniform data DET is at
+distinct, so the attacker falls back on one default guess for every row, at or close
+to chance. On the near-uniform data DET is at
 chance too: without skew there is nothing to rank. New keys on the same sample give the same
 score, because the attack depends on the counts and not on the key. Later
 experiments therefore change the sample as well.
