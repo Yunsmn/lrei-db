@@ -28,21 +28,27 @@ measured it in an unmodified PostgreSQL 16 on a skewed `country` column (10,000 
 
 | Scheme | Strongest recorded recovery score | Rows sent per lookup | Lookup time | Stored-row factor |
 |---|---|---|---|---|
-| DET | 92% | 500 | 3.4 ms | 1× |
+| DET | 100% (A3) | 500 | 3.4 ms | 1× |
 | TAG, b = 8 | 99% | 540 | 7.2 ms | 1× |
 | TAG, b = 2 | 51% | 3,056 | 25.4 ms | 1× |
 | **Padded TAG, b = 2, with rewrite** | **29.5%** (close to chance) | 5,283 | 40.5 ms | 1.85× |
 | RND | 27.5% (chance) | 10,000 | 70.1 ms | 1× |
 
 Chance means always guessing the most common country (about 28% of rows). Recovery comes from
-experiments 01 and 05. The DET and RND rows use the measured A1 baseline. An insert attacker on DET
-recovers 100% of rows in 10 of 10 runs (experiment 07). Lookup times come from experiment 06 (means over 5 keys, warm cache, end to
-end). The stored-row factor is relative to the number of real rows, with padded storage from
-experiment 05 (10 keys and samples). At b = 2, padded TAG with rewrite has a raw mean recovery
+experiments 01, 05 and 07. The RND row uses the measured A1 baseline. A3 on DET recovered 100% of
+rows in 10 of 10 runs (experiment 07), while A1 averaged 87.24% on the same ten samples. The
+fixed-sample DET A1 score in experiment 01 was 92.24%. Lookup times come from experiment 06
+(means over 5 keys, warm cache, end to end). The stored-row factor is relative to the number of
+real rows, with padded storage from experiment 05 (10 keys and samples). At b = 2, padded TAG
+with rewrite has a raw mean recovery
 of 10.7% (range 0–44.2%); counting each run as at least chance gives 29.5% against the 27.9%
 reference.
 
 ![Leakage against lookup cost](paper/figures/05-tradeoff.png)
+
+The trade-off figure uses the recorded DET A3 result from experiment 07, the RND baseline
+from experiment 01 and the TAG and padding results from experiment 05. The dashed reference
+is the mean largest-class share across the ten samples in experiment 07.
 
 What we learned:
 
