@@ -10,7 +10,7 @@ import pytest
 
 from t11.config import dsn
 from t11.data import sample, zipf_pmf
-from t11.demo import insert_tagged, watch_insert
+from t11.demo import insert_tagged, verdict, watch_insert
 from t11.tag import TagCipher
 from t11.tag_pad import group_tags, insert
 from t11.tag_pad import load as load_padded
@@ -21,6 +21,20 @@ TAG_TABLE = "t11.test_demo_tag"
 PAD_TABLE = "t11.test_demo_pad"
 MASTER = bytes(range(96))
 TRUTH = sample(zipf_pmf(20, 1.0), 2000, seed=5)
+
+
+@pytest.mark.parametrize(
+    ("growth", "written", "expected"),
+    [
+        ([0, 1, 0, 0], [False, True, False, False], "MA is in group 01"),
+        ([0, 0, 0, 0], [False, False, True, False], "MA is in group 10"),  # no rewrite: xmin
+        ([0, 0, 0, 0], [True] * 4, "cannot tell the group"),
+        ([1, 1, 1, 1], [True] * 4, "cannot tell the group"),
+        ([0, 0, 0, 0], [False] * 4, "cannot tell the group"),
+    ],
+)
+def test_verdict_names_a_group_only_when_one_stands_out(growth, written, expected):
+    assert verdict("MA", growth, written, ["00", "01", "10", "11"]) == expected
 
 
 @pytest.fixture(scope="module")

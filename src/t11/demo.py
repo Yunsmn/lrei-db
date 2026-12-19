@@ -161,6 +161,15 @@ def insert_tagged(conn, table: str, cipher: TagCipher, value: str) -> None:
     conn.execute(f"INSERT INTO {table} VALUES (%s, %s, %s, %s)", row)
 
 
+def verdict(value: str, growth: list[int], written: list[bool], names: list[str]) -> str:
+    """The attacker learns the group only when exactly one stands out (counts, then xmin)."""
+    for signal in (growth, written):
+        changed = [name for name, hit in zip(names, signal, strict=True) if hit]
+        if len(changed) == 1:
+            return f"{value} is in group {changed[0]}"
+    return "cannot tell the group"
+
+
 def show_padding(conn, truth: list[str], master: bytes) -> None:
     bits = TAG_BITS[0]
     cipher = TagCipher(master, bits)
@@ -183,13 +192,10 @@ def show_padding(conn, truth: list[str], master: bytes) -> None:
                     conn, PAD_TABLE, cipher, v, group_tags(bits), rewrite_all=True))),
         )  # fmt: skip
         for label, (growth, written) in seen:
-            # the attacker learns the group only when exactly one group stands out
-            single = growth if sum(map(bool, growth)) == 1 else written
-            leak = f"{value} is in group {names[[bool(x) for x in single].index(True)]}"
-            verdict = leak if sum(map(bool, single)) == 1 else "cannot tell the group"
             print(
                 f"  insert {value}, {label:<7} growth {growth}, "
-                f"groups written {sum(written)}/{len(written)} -> {verdict}"
+                f"groups written {sum(written)}/{len(written)} "
+                f"-> {verdict(value, growth, written, names)}"
             )
 
     result = lookup(conn, PAD_TABLE, cipher, "MA")
