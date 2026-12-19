@@ -1,0 +1,373 @@
+% LREI-DB final paper (4 pages). Self-contained: condensed from paper/sections/*.tex, which keep
+% the longer versions. Build: cd paper && latexmk -pdf main.tex
+% Numbers: results/01, 03_tag_key_audit, 04, 05, 06 (CSV files).
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs,graphicx,microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\para}[1]{\smallskip\noindent\textbf{#1}}
+\newcommand{\x}{$\times$}
+
+\begin{document}
+\title{LREI-DB: Measuring and Reducing the Leakage of\\Indexes on Encrypted Columns in PostgreSQL}
+% Team: check names. The fourth member (Imad) is not listed yet: add the full name if he signs the paper.
+\author{\IEEEauthorblockN{Malek Awlaqi \qquad Younes Menfalouti \qquad Youssef Aouzah}
+\IEEEauthorblockA{ADM Semester Project, Topic T11 (Ch3 Indexing), December 2026}}
+\maketitle
+
+\begin{abstract}
+An index on an encrypted column needs a signal the server can compare, and an
+attacker can read the same signal. We measure this trade-off inside an unmodified
+PostgreSQL~16. On a skewed column, deterministic encryption (DET) is as fast as
+plaintext, but a frequency attack that only reads the planner statistics recovers
+92\% of the rows. We replace DET with random encryption plus a $b$-bit keyed tag
+that the B-tree indexes. Short tags merge values, yet an attacker who can insert
+rows still recovers 51\% at $b=2$. Padding every tag group to the same size, and
+writing one row per group on every insert, brings the attacks we ran down to
+guessing the most common value (28\%) on average. The price at $b=2$ is
+1.85\x{} storage, and lookups that are 1.8\x{} faster than fetching the whole
+table but 12\x{} slower than DET.
+\end{abstract}
+
+\section{Introduction}
+Encrypting a column on the client protects it from a curious administrator or a
+stolen backup, but it also decides what the database can still do. With
+\emph{random} encryption (RND), equal values give unrelated ciphertexts: the server
+cannot tell which rows are equal, but an index is useless, so every equality lookup fetches and decrypts the
+whole table. With \emph{deterministic} encryption (DET), as used by
+CryptDB~\cite{cryptdb2011} for equality, equal values give equal ciphertexts: a
+B-tree works as usual, but the server sees how often each value occurs. Naveed et
+al.~\cite{naveed2015} showed that these frequencies are enough to recover
+attributes of real medical records.
+
+We ask how much index performance can be kept while giving the attacker less.
+Our proposal made two hypotheses. \textbf{H1}: on a skewed column, frequency
+analysis on DET recovers more than 90\% of rows. \textbf{H2}: indexing a short
+keyed tag instead pushes recovery towards chance while lookups stay faster than a
+full scan. H1 held on our sample. H2 held only for the weakest attacker, which
+led us to pad the tag groups. We contribute:
+\begin{itemize}
+\item an attack that reads the DET histogram from PostgreSQL's own statistics,
+without scanning the table;
+\item tagged and padded tables built in an unmodified PostgreSQL, attacked by a
+snapshot observer and by an attacker who inserts rows;
+\item two leaks caused by the storage engine, not by the encryption: physical row
+order and row versions;
+\item a cost study of plans, storage and latency, with every prediction committed
+before its run.
+\end{itemize}
+Tags and padding are known ideas (Section~\ref{sec:related}). Our part is
+building and measuring them in a standard DBMS.
+
+\section{Related Work}
+\label{sec:related}
+\para{Indexing encrypted data.} Hac\i{}g\"um\"u\c{s} et al.~\cite{hacigumus2002}
+index partition identifiers and let the client filter the extra rows. Damiani et
+al.~\cite{damiani2003} study non-injective hash indexes, where several values
+share an entry: our tag is a keyed version of this idea.
+
+\para{Attacks.} Frequency analysis on property-preserving encryption is due to
+Naveed et al.~\cite{naveed2015}. Abdelraheem et al.~\cite{abdelraheem2017} study
+attacks on encrypted relational databases, including injected records, which is
+the model of our insert attacker. Grubbs et al.~\cite{grubbs2017} argue that
+snapshots of real systems contain much more than the encrypted table, such as
+logs and caches.
+
+\para{Hiding frequencies.} Frequency-smoothing encryption~\cite{lacharite2018}
+splits frequent values over several ciphertexts. Cui et al.~\cite{cui2019} group
+values with a keyed function and pad within groups, in a multi-cloud design.
+Veil~\cite{veil2023} maps keys to equal-size buckets filled with fake records, and
+sketches inserts that replace a fake record. Our padded tags are close to both.
+
+\section{Threat Model and Baseline Attack}
+\label{sec:attack}
+The client encrypts and holds the keys. Every attacker knows the public
+distribution of the column and sees ciphertexts, indexes and planner statistics.
+\textbf{A1} has one snapshot (a backup or a curious administrator). \textbf{A2}
+watches the live database. \textbf{A3} also inserts rows through the application,
+and in a stronger variant (A3$_{xmin}$) reads row versions. We report A1 and A3;
+we did not measure A2 on its own. The score is the share of rows whose country is
+guessed right. \emph{Chance} is the score of always guessing the most common
+country.
+
+\begin{table}[t]
+\centering
+\caption{What the server stores and can index for each scheme.}
+\label{tab:schemes}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Scheme & Country column(s) & Index shows \\
+\midrule
+RND & AES-GCM, fresh nonce & (no useful index) \\
+DET & AES-SIV & count of each country \\
+TAG$_b$ & AES-GCM + $b$-bit HMAC tag & count of each tag group \\
+padded TAG$_b$ & same, plus decoy rows & equal groups \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\para{Schemes.} Table~\ref{tab:schemes} lists what we compare. All keys are derived or
+drawn on the client and never reach the server. A searched value reaches the server
+only as a DET ciphertext or as a tag. RND has no search token at all.
+
+\para{Data.} We use 10,000 customers in two versions: the course data (5 countries,
+almost equally frequent) and 20 countries drawn from a Zipf distribution ($s=1$),
+where the top country holds 27--28\% of the rows.
+
+\para{Attack.} After \texttt{ANALYZE}, \texttt{pg\_stats} lists the most common
+values of a column with their frequencies. For DET, these are ciphertexts. The
+attacker sorts them and matches them by rank to the public distribution. On the
+Zipf sample this recovers \textbf{92.24\%} of the rows under DET
+(Table~\ref{tab:base}) and 15 of the 20 countries; the errors are rare countries with
+almost equal counts. Under RND, \texttt{pg\_stats} only reports that all values are
+distinct, and the attacker is left with chance. On the near-uniform data DET is at
+chance too: without skew there is nothing to rank. New keys on the same sample give the same
+score, because the attack depends on the counts and not on the key. Later
+experiments therefore change the sample as well.
+
+\begin{table}[t]
+\centering
+\caption{Baseline: rows recovered by the frequency attack (A1), one sample per
+dataset.}
+\label{tab:base}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Dataset & RND & DET & Chance \\
+\midrule
+Course data, 5 countries & 20.04\% & 20.78\% & 20.78\% \\
+Zipf, 20 countries & 27.47\% & \textbf{92.24\%} & 27.47\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Defense: Tags and Padded Tag Groups}
+\label{sec:defense}
+\para{TAG$_b$.} The value is stored with AES-256-GCM and a fresh nonce. Next to it,
+the client stores the first $b$ bits of HMAC-SHA256$(k_{tag},v)$, under a separate
+key, and PostgreSQL indexes this tag with an ordinary B-tree. A lookup sends
+$tag(v)$, receives every row of that group, decrypts them and drops the other
+values. There are no false negatives, since every row holding $v$ carries
+$tag(v)$.
+
+\para{What $b$ trades.} With $2^b$ tags for 20 countries, several countries share a
+tag. Over 20 keys and samples, 0.5\% of the countries were alone in their tag at
+$b=2$, 28\% at $b=4$ and 94.5\% at $b=8$, where the tag is close to DET again.
+Fig.~\ref{fig:group} shows the same effect in rows, and how much it depends on the
+key. In
+the other direction, 82\% of the rows returned at $b=2$ are false positives,
+against 4\% at $b=8$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{03-tag-key-grouping.png}
+\caption{Share of rows in tag groups that hold a single country. This measures
+grouping, not recovery. Means and ranges of 20 sample and key pairs.}
+\label{fig:group}
+\end{figure}
+
+\para{Merging is not enough.} Group sizes stay visible. Rank matching on the tags
+(A1) recovers 31\% at $b=2$ and 79\% at $b=8$ (Table~\ref{tab:leak}). A3 does
+better: it inserts one row per country, sees which group grows, and learns which
+countries share each tag. It then guesses the most common country of each group and
+recovers 51\% at $b=2$ and 99\% at $b=8$.
+
+\para{Padding.} We fill every tag \emph{group}, not every country, with decoy rows up
+to the size of the largest group. A decoy encrypts a reserved value of the same
+length. To insert $v$, the client overwrites a decoy of its group; if none is left,
+it adds one row to every group. Counts then move by zero, or by one everywhere.
+Lookups do not change: decoys are dropped like false positives.
+
+\para{Two leaks of the storage engine.} In our first version the decoys were loaded
+after the real rows, so the physical order (\texttt{ctid}) separated them although
+the ids were shuffled. We now shuffle the rows before loading. The second leak is
+MVCC: overwriting a decoy creates a row version with a new \texttt{xmin}, which
+shows the group that was written, and A3$_{xmin}$ recovers 30\% at $b=2$ and 71\%
+at $b=8$. With \emph{rewrite}, each insert also re-encrypts one row of every other
+group, so the written groups no longer depend on the value.
+
+\begin{table}[t]
+\centering
+\caption{Rows recovered, storage and rows returned per lookup. Means of 10 keys and
+samples; chance is 27.9\%.}
+\label{tab:leak}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+$b$ & Scheme & Storage & A1 & A3 & A3$_{xmin}$ & Rows \\
+\midrule
+2 & TAG           & 1.00\x & 31.3\% & 51.3\% & 51.3\% & 2,798 \\
+  & pad           & 1.85\x & 10.7\% & 10.7\% & 29.6\% & 4,636 \\
+  & pad+rewrite   & 1.85\x & 10.7\% & 10.7\% & 10.7\% & 4,636 \\
+\addlinespace
+3 & TAG           & 1.00\x & 40.4\% & 65.8\% & 65.8\% & 1,734 \\
+  & pad           & 3.09\x &  9.8\% &  9.8\% & 46.3\% & 3,864 \\
+  & pad+rewrite   & 3.09\x &  5.2\% &  5.2\% &  5.2\% & 3,864 \\
+\addlinespace
+4 & TAG           & 1.00\x & 45.3\% & 77.3\% & 77.3\% & 1,113 \\
+  & pad           & 5.48\x &  6.7\% &  6.7\% & 49.9\% & 3,427 \\
+  & pad+rewrite   & 5.48\x &  5.5\% &  5.5\% &  5.5\% & 3,427 \\
+\addlinespace
+5 & TAG           & 1.00\x & 55.3\% & 85.6\% & 85.6\% &   834 \\
+  & pad           & 10.64\x & 12.8\% & 12.8\% & 68.9\% & 3,328 \\
+  & pad+rewrite   & 10.64\x &  7.5\% &  7.5\% &  7.5\% & 3,328 \\
+\addlinespace
+8 & TAG           & 1.00\x & 79.2\% & 98.6\% & 98.6\% &   535 \\
+  & pad$^*$         & 5.45\x &  3.6\% &  3.6\% & 70.7\% & 2,824 \\
+  & pad+rewrite$^*$ & 5.45\x &  5.8\% &  5.8\% &  5.8\% & 2,824 \\
+\bottomrule
+\multicolumn{7}{@{}l}{\footnotesize $^*$Only groups that hold real rows are padded at $b=8$.}
+\end{tabular}
+\end{table}
+
+\para{Result.} With rewrite, the mean recovery of all three attacks is below chance
+at every $b$. This does not make padding better than RND: with equal groups, rank
+matching is a random guess, and an attacker does better by ignoring the tags and
+guessing the top country. Single runs vary, from 0\% to 44\% at $b=2$, since one
+lucky match of the top country is worth 28 points. We therefore count each run as
+at least chance in Fig.~\ref{fig:tradeoff}, which gives 29.5\% for $b=2$ with
+rewrite. Over 150 tables, no lookup missed a row or returned a decoy.
+
+\section{Cost Evaluation}
+\label{sec:cost}
+\para{Setup.} PostgreSQL 16 runs in Docker with default memory settings on one
+Windows laptop, with a Python client. All schemes store the same Zipf sample. We
+search each of the 20 countries with 5 fresh keys, 5 times each (median), with the
+schemes in random order. Time includes the query, transfer, decryption and
+filtering.
+
+\begin{table}[t]
+\centering
+\caption{Cost of an equality lookup: means of 5 keys and 20 countries. Speedup is
+against RND under the same key. Index size excludes the primary key.}
+\label{tab:cost}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Scheme & Table (kB) & Index (kB) & Rows sent & ms & Speedup \\
+\midrule
+plaintext     &   480 & 112 &    500 &  3.4 & 20.5\x \\
+DET           &   632 & 112 &    500 &  3.4 & 20.7\x \\
+TAG$_8$       &   792 & 106 &    540 &  7.2 &  9.7\x \\
+TAG$_5$       &   792 & 102 &    812 &  9.0 &  7.7\x \\
+TAG$_4$       &   792 & 104 &  1,119 & 11.1 &  6.2\x \\
+TAG$_3$       &   792 & 102 &  1,732 & 15.1 &  4.6\x \\
+TAG$_2$       &   792 &  91 &  3,056 & 25.4 &  2.8\x \\
+padded TAG$_8$ & 4,266 & 486 &  2,858 & 23.8 &  2.9\x \\
+padded TAG$_5$ & 7,310 & 784 &  2,954 & 24.6 &  2.8\x \\
+padded TAG$_4$ & 3,958 & 426 &  3,198 & 26.0 &  2.7\x \\
+padded TAG$_3$ & 2,086 & 221 &  3,396 & 27.4 &  2.6\x \\
+padded TAG$_2$ & 1,634 & 157 &  5,283 & 40.5 &  1.8\x \\
+RND           &   784 &  -- & 10,000 & 70.1 &  1.0\x \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\para{The client pays for rows.} DET costs the same as plaintext
+(Table~\ref{tab:cost}), with the same plan for every country we compared: the
+statistics have the same frequencies, so the planner makes the same choice. For all schemes the server needs under 2~ms on average;
+the rest is transfer and decryption. For the schemes that decrypt rows (RND, TAG,
+padded TAG), time relative to RND is $0.06+0.95f$, where $f$ is the number of rows
+sent divided by 10,000 ($R^2=0.996$, 55 scheme and key pairs). This is why
+Fig.~\ref{fig:tradeoff} uses rows sent as its cost axis.
+
+\para{A short tag can lose its index.} In 30 of 100 TAG$_2$ lookups the planner chose
+a sequential scan: all lookups whose group held 49\% of the table or more, and none
+at 40\% or less. A rare country is affected when it shares a tag with a frequent
+one. The bitmap scan and the sequential scan read almost the same table pages here,
+because matching rows are spread over all of them. The bitmap scan wins by checking
+fewer rows, and that advantage disappears when the group is large. Padded lookups always used the index, because a group is then at most a
+quarter of a larger table. Padding costs I/O instead: after a restart (one key), a
+lookup of the top country reads 78 pages with DET, 212 with padded TAG$_2$ and 844
+with padded TAG$_5$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{05-tradeoff.png}
+\caption{Leakage against lookup cost. Each run counts as at least chance. TAG and
+padded points: 10 keys and samples. DET and RND: one sample.}
+\label{fig:tradeoff}
+\end{figure}
+
+\section{Discussion and Limitations}
+\para{Hypotheses.} H1 holds on our sample (92.24\%, above 90\%), but not by much, and
+only with skew. H2 is half right. Against the snapshot attacker, $b=2$ brings recovery
+down to 31\%, close to chance, and lookups stay 2.8\x{} faster than RND. But the insert
+attacker still gets 51\%, and the index is not always used. Lowering $b$ alone is not a
+defense.
+
+\para{Choosing a point.} In Fig.~\ref{fig:tradeoff}, less leakage always costs more rows. Without
+padding, $b$ only moves TAG along a line from DET's leakage to slow lookups. With
+padding and rewrite, leakage stays near chance for every $b$, so $b$ only sets the
+cost: $b=2$ needs the least storage, and larger $b$ buys faster lookups (up to
+2.9\x{} over RND) at 3 to 11 times the rows. We recommend $b=2$.
+
+\begin{table}[t]
+\centering
+\caption{Some predictions, committed before each run, and results.}
+\label{tab:pred}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Predicted & Measured \\
+\midrule
+A1 on DET, Zipf & 91\% & 92.2\% \\
+A3 on TAG$_2$ / TAG$_4$ & 51 / 79\% & 51 / 77\% \\
+A3$_{xmin}$ on padded TAG$_2$ & 25--30\% & 29.6\% \\
+Storage of padded TAG$_2$ & 1.8\x & 1.85\x \\
+Padded TAG$_2$ against RND & 2\x{} faster & 1.8\x{} faster \\
+\addlinespace
+A1 on TAG$_8$ & 85--90\% & \textbf{79\%} \\
+DET plan for the top country & seq.\ scan & \textbf{bitmap scan} \\
+Sequential scans, TAG$_2$ & 5--25\% & \textbf{30\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\para{What we predicted wrong.} Table~\ref{tab:pred} compares predictions and results;
+misses are in bold. We expected at most 25\% sequential scans for TAG$_2$;
+our cost estimate left out the random reads of the index pages. We expected every
+padded table to be slower than TAG$_2$, but at $b=5$ and 8 they send about as many
+rows and take about as long. Our first cost run showed a DET index 2.7 times smaller
+than the plaintext one. The cause was the baseline's type: B-tree deduplication is
+off for \texttt{char(2)}. Against \texttt{text}, the sizes are about equal.
+
+\para{What padding does not hide.} (1)~\emph{Search pattern}: the server sees which
+group is read, and how often. (2)~\emph{Probing}: repeated inserts of one value
+reveal how many decoys its group had left. (3)~\emph{Other columns and traces}:
+decoys must look real in every column, and we did not study the WAL, dead tuples or
+index page splits.
+
+\para{Threats to validity.} The data is synthetic, with one size and one skew. The
+attackers are the ones we built, and a smarter one may do better. The laptop's speed
+changed by 2\x{} between keys, so we compare ratios under the same key; a faster
+client or a real network would change the cost per row. Cold runs empty
+PostgreSQL's buffer pool but not the operating system's cache. Padded TAG$_2$ stored
+2.11\x{} the rows over the 5 keys of Table~\ref{tab:cost} and 1.85\x{} over the 10 of
+Table~\ref{tab:leak}. We did not time inserts, where rewrite pays $2^b$ row writes.
+
+\section{Conclusion}
+The statistics that let PostgreSQL plan a lookup on a DET column are the ones that
+let an attacker decode it. A short keyed tag keeps the index but still leaks through
+group sizes. Equal groups with one write per group remove that signal for the
+attacks we ran, at 1.85\x{} storage, and keep a lookup 1.8\x{} faster than RND. The two
+leaks we found after the encryption was right, row order and row versions, suggest
+checking what the storage engine records, not only what SQL shows. Next steps are
+insert cost, other skews, and an attacker who probes for decoys.
+
+\para{Reproducibility.} Code, raw results and predictions are at
+\url{https://github.com/Yunsmn/lrei-db}. \texttt{make up} starts the database;
+\texttt{make demo}, \texttt{pad}, \texttt{tag-cost} and \texttt{tradeoff} rerun the
+experiments. The annex lists our use of LLMs.
+
+\para{Contributions.} M.~Awlaqi: tag grouping studies over samples and keys, recovery
+summary, threat model and baseline analysis. Y.~Menfalouti: TAG and padded TAG, the
+insert attackers, the padding experiment and the trade-off figure. Y.~Aouzah: Docker
+setup and CI, frequency attack prototype, cost experiments, reference checks and
+assembly of this paper.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
