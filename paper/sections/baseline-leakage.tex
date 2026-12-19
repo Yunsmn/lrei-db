@@ -6,9 +6,10 @@
 \paragraph{Setup.}
 We use synthetic customer records. The observer knows the distribution of the
 tested attribute and sees the server's ciphertexts, indexes, and statistics.
-Encryption keys stay on the client. The later evaluation considers a snapshot
-observer (A1) and an observer with the ability to insert records (A3), including
-a variant with visibility of row versions.
+Encryption keys stay on the client. A1 observes one snapshot. A2 observes the
+live database over time. A3 additionally has write access through the application.
+Experiment 05 reports A1 and A3, with a separate condition for visibility of
+row versions. It does not report a standalone A2 recovery rate.
 
 \paragraph{Encryption baselines.}
 Table~\ref{tab:baseline-recovery} reports the share of rows recovered in two
