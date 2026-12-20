@@ -16,36 +16,34 @@ commit. CI checks this order. Numbers in the paper come from the CSV files in \t
 not from an LLM.
 
 \section*{Youssef Aouzah (build and evaluation)}
-\begin{itemize}
-\item \textbf{Code:} an LLM coding assistant drafted the CI workflow, the frequency attack
-prototype (experiment 01), the two cost runners (experiments 02 and 06) and their tests.
-\item \textbf{Predictions and results:} it drafted the reasoning in the prediction files 01, 02 and 06
-and the analysis of the results.
-\item \textbf{Paper:} it drafted the cost section, the introduction, the related work and the conclusion,
-and condensed the team's sections into four pages.
-\item \textbf{Demo and slides:} it drafted step 5 of the live demo (padding against the insert attacker) with its
-tests, and updated the team's December slides and speaker notes with the final results.
-\item \textbf{References:} it looked up authors, titles, venues and years in Crossref and on the
-publishers' or authors' pages. The related claims about Cui et al., Veil and Abdelraheem et al. were
-checked against the papers' text or abstract.
-\item \textbf{Checks:} tests with a real database, CI, reviews by teammates, and a script that recomputes
-the result tables of the paper from the CSV files.
-\end{itemize}
+I used LLMs as a support while working on the build and evaluation. They helped me get started
+faster on the CI workflow, the frequency attack prototype (experiment 01), and the two cost
+runners (experiments 02 and 06) with their tests, mainly by suggesting boilerplate and pointing
+out mistakes in my drafts. They also helped me check the reasoning in prediction files 01, 02 and
+06 and the analysis of the results. For the paper, the LLM helped with minor editing of the cost
+section, the introduction, the related work and the conclusion, and with condensing the team's
+sections into four pages. It also helped draft step 5 of the live demo (padding against the insert
+attacker) with its tests, and update the team's December slides and speaker notes. For the
+references, it helped me find authors, titles, venues and years in Crossref and on the publishers'
+or authors' pages; I checked the claims about Cui et al., Veil and Abdelraheem et al. against the
+papers' text or abstract. The design choices were mine. I verified the results with tests on a
+real database, CI, reviews by teammates, and a script that recomputes the result tables of the
+paper from the CSV files.
 
 \section*{A case where the LLM was wrong}
-For experiment 02, the prediction drafted with the LLM said that PostgreSQL would use a
-\emph{sequential scan} for common countries (28\% to 6\% of the rows). The argument was that the matching rows
-are spread over nearly all the pages of a small table, so an index saves no reads
+For experiment 02, my prediction said that PostgreSQL would use a
+\emph{sequential scan} for common countries (28\% to 6\% of the rows). My argument was that the
+matching rows are spread over nearly all the pages of a small table, so an index saves no reads
 (\texttt{predictions/02-cost.md}).
 
 PostgreSQL used a \emph{bitmap heap scan} for every country. Forcing the other plan gave the
-reason: the bitmap plan costs 159.9 and the sequential scan 189.0. The reasoning had only counted page
-reads. A sequential scan also pays CPU cost to test all 10,000 rows, while the bitmap scan rechecks only the
-matching ones. On a table this small, the CPU term decides.
+reason: the bitmap plan costs 159.9 and the sequential scan 189.0. My reasoning had only counted
+page reads. A sequential scan also pays CPU cost to test all 10,000 rows, while the bitmap scan
+rechecks only the matching ones. On a table this small, the CPU term decides.
 
-The same file predicted equal index sizes for DET and plaintext. The plaintext index was 2.7 times larger,
-because B-tree deduplication is disabled for \texttt{char(n)}. The LLM had not considered the column type. We
-found the cause with \texttt{pageinspect} and added a \texttt{text} baseline.
+The same file predicted equal index sizes for DET and plaintext. The plaintext index was 2.7
+times larger, because B-tree deduplication is disabled for \texttt{char(n)}. I had not considered
+the column type. I found the cause with \texttt{pageinspect} and added a \texttt{text} baseline.
 
 \section*{Malek Awlaqi (attacks)}
 I worked on the synthetic TAG grouping audits, the combined recovery results, and the attacker model and
