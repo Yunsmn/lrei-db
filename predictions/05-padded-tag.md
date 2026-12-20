@@ -60,10 +60,10 @@ Measured: `make pad`, 10 runs, raw data in `results/05_padded_tag.csv` (1 min 27
 runs; chance (always guess MA) = 28.1% on these samples.
 
 **A first run found a bug in my loader, so this is the second run.** The first run (same
-script, commit df129f0) gave the same picture, but while reading it I saw that `COPY` wrote the
+script, commit e0712a3) gave the same picture, but while reading it I saw that `COPY` wrote the
 real rows first and the decoys after, grouped by tag. Ids were shuffled, the physical order was
 not: the first 10,000 rows in `ctid` order were 100% real, so a snapshot attacker reading the
-heap in order could drop the decoys and undo the padding. Fixed in a5fc50a (rows are shuffled
+heap in order could drop the decoys and undo the padding. Fixed in c90a27f (rows are shuffled
 before `COPY`, a test checks it) and the script now reports `real_in_first_n_pct`. We did not
 predict this leak. It is the same kind as the MVCC one: the storage engine keeps information
 the SQL view hides.

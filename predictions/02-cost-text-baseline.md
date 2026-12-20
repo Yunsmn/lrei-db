@@ -51,7 +51,7 @@ everywhere except RND; 0 failed row checks.
 ## Result (added after the run, separate commit)
 Measured: `make cost` (full run, 1 min 20 s), local Docker on the Windows host, raw data in
 `results/02_cost.csv` and `results/02_cost_sizes.csv`. These files replace the first run's; that
-run's raw data stays in git at commit 4eddb28.
+run's raw data stays in git at commit 6e1f723.
 
 | scheme | table | index | load |
 |---|---|---|---|

@@ -66,7 +66,7 @@ contained multiple country values. At 8 bits, 18 of 20 values had their own buck
 row shares under one fixture key. They show how sample frequencies affect the weight of the
 groups; estimates across keys and estimates of plaintext recovery would require other evidence.
 
-The [TAG grouping figure](https://github.com/Yunsmn/lrei-db/blob/c542ef349ac2e5d25f278e8b426367884d4bf15c/paper/figures/03-tag-grouping.png)
+The [TAG grouping figure](https://github.com/Yunsmn/lrei-db/blob/c4c86d338b5948d77aaac46efe39c3dfb317b850/paper/figures/03-tag-grouping.png)
 shows the mean and range across the repeated samples.
 
 A [follow-up audit across 20 fixture keys](../predictions/03-tag-key-audit.md) varied both the
