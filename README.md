@@ -3,9 +3,8 @@
 Semester project for Advanced Data Management (Cycle Ingénieur S3, Fall 2026), topic T11
 "Indexes on encrypted columns", course chapter 3 (indexing).
 
-**Paper:** [`paper/main.pdf`](paper/main.pdf) (4 pages) ·
-**Slides:** [`docs/presentation-3-slides.html`](docs/presentation-3-slides.html) (3 slides) ·
-**LLM annex:** [`paper/llm-annex.tex`](paper/llm-annex.tex) ·
+**Paper:** [`paper/main.pdf`](paper/main.pdf) (4 pages)
+
 **Team:** Malek Awlaqi, Younes Menfalouti, Youssef Aouzah, Imad Boutbaoucht
 
 ## The question
@@ -157,7 +156,7 @@ src/t11/             crypto schemes, TAG and padded TAG, attacks, loader, demo
 experiments/         one script per experiment, writes to results/
 predictions/         predictions, committed before each run
 results/             raw measurements (CSV)
-paper/               paper, LLM annex, figures, proposal
+paper/               paper, figures, proposal
 docs/                defense design notes, presentation brief, slides (presentation.html)
 tests/               unit and database tests
 ```
