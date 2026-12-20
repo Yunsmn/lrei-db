@@ -11,10 +11,10 @@
 | Malek Awlaqi | malekawlaqi | Attacker | frequency attack, insert attacker, attacks on TAG_b and padded TAG_b, baseline leakage section | #6 |
 | Younes Menfalouti | Yunsmn | Defender | TAG_b, padded TAG_b, defense design + limitations sections | #7 |
 | Youssef Aouzah | Youssef-AOUZAH | Builder & evaluator | Docker, CI, cost benchmark, figures, reference checks | #8 |
-| Imad | (invited, not joined yet) | Writer & editor (proposed) | assembles and edits the 4-page paper, related work, LLM annex, final consistency check | to open |
+| Imad Boutbaoucht | IBoutbaoucht | Writer & editor (proposed) | assembles and edits the 4-page paper, related work, LLM annex, final consistency check | #19 |
 
-Imad's role is a proposal until he joins and agrees. Other option: he takes the padding
-benchmark (storage and lookup cost vs b) off Youssef.
+Imad has joined the repo. The role above was a proposal and was not confirmed before the hand-in.
+Youssef assembled the paper and the annex (#29, #44).
 
 ## 1. The project in one paragraph
 
@@ -34,8 +34,9 @@ useful the index stays.
 | plaintext | yes | everything | built: `public.customers` |
 | random, AES-GCM | no | nothing | built: `t11.customers_rnd` |
 | **deterministic, AES-SIV** (`E(MA)` always the same) | yes | exact value frequencies | built: `t11.customers_det` (the topic's scheme, the baseline the attack breaks) |
-| tag, *b* bits, plus random ciphertext | yes, with false positives | merged frequencies | defense: to build |
-| tag + noise (randomized response) | yes, with some misses | blurred frequencies | defense: stretch |
+| tag, *b* bits, plus random ciphertext | yes, with false positives | merged frequencies | built: `src/t11/tag.py`, experiment 04 |
+| padded tag (decoy rows), plus random ciphertext | yes, with more rows sent | equal-sized tag groups | built: `src/t11/tag_pad.py`, experiment 05 |
+| tag + noise (randomized response) | yes, with some misses | blurred frequencies | not built, padding was used instead |
 
 The topic's starting papers are only a starting point. We are not limited to them.
 
