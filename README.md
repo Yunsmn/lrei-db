@@ -4,6 +4,7 @@ Semester project for Advanced Data Management (Cycle Ingénieur S3, Fall 2026), 
 "Indexes on encrypted columns", course chapter 3 (indexing).
 
 **Paper:** [`paper/main.pdf`](paper/main.pdf) (4 pages) ·
+**Slides:** [`docs/presentation-3-slides.html`](docs/presentation-3-slides.html) (3 slides) ·
 **LLM annex:** [`paper/llm-annex.tex`](paper/llm-annex.tex) ·
 **Team:** Malek Awlaqi, Younes Menfalouti, Youssef Aouzah, Imad Boutbaoucht
 
