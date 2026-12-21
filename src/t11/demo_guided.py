@@ -1,8 +1,4 @@
-"""Guided live demo: show the commands, their output, and the inference at each step.
-
-Uses the same synthetic data, keys, tables and operations as t11.demo. The original demo
-remains available. This script only replaces its presentation flow; it does not run the
-full experiments or write to results/.
+"""Show the live demo operations and their outputs.
 
 Usage: uv run python -m t11.demo_guided --pause
 """
@@ -10,6 +6,7 @@ Usage: uv run python -m t11.demo_guided --pause
 import argparse
 import os
 import sys
+from collections import Counter
 from functools import partial
 from string import ascii_uppercase
 
@@ -32,109 +29,121 @@ def show(label: str, *lines: str) -> None:
         print(line)
 
 
-def step_storage(conn, truth: list[str], master: bytes, pause: bool) -> None:
-    demo.step("1. Client stores encrypted countries; DET equality lookup", pause)
-    show(
-        "CLIENT OPERATION",
-        "For each country: encrypt on the Python client, then COPY ciphertext into PostgreSQL.",
-        "The example encryptions below use the same key as the loaded tables.",
-    )
-    show("LIVE OUTPUT")
-    demo.show_storage(conn, truth, master)
+def step(number: int, pause: bool) -> None:
+    if pause:
+        input("\n[Enter] ")
+    print(f"\n=== {number} ===")
 
+
+def step_storage(conn, master: bytes, pause: bool) -> None:
+    step(1, pause)
+    show(
+        "CLIENT COMMAND",
+        "for value in ('MA', 'MA', 'FR', 'ES', 'US'):",
+        "    det.encrypt(value); tag.encrypt(value)",
+    )
+    show("OUTPUT")
     _, det = ciphers_from_master(master)
+    tag = TagCipher(master, demo.TAG_BITS[0])
+    print(f"{'country':<8} {'DET ciphertext':<26} {'TAG ciphertext':<18} tag (b=2)")
+    for value in demo.SHOW:
+        ct, token = tag.encrypt(value)
+        print(
+            f"{value:<8} {demo.short(det.encrypt(value)):<26} "
+            f"{demo.short(ct):<18} {demo.bits_of(token, tag.bits)}"
+        )
+
     token = det.encrypt("MA")
     sql = f"SELECT id FROM {demo.DET_TABLE} WHERE country_ct = %s"
     show(
-        "CLIENT QUERY SENT TO POSTGRESQL",
-        f"MA -> DET ciphertext parameter 0x{token.hex()}",
+        "CLIENT SQL",
         f"{sql};",
+        f"country_ct parameter: 0x{token.hex()}",
     )
     rows = conn.execute(sql, (token,)).fetchall()
-    show("LIVE OUTPUT", f"Matching ids returned: {len(rows):,}")
-    show(
-        "WHAT IT REVEALS",
-        "PostgreSQL compares indexed ciphertext bytes without receiving the key or 'MA'.",
-        "Equal DET ciphertexts also reveal which stored rows have the same country.",
-        "The displayed TAG ciphertexts above are fresh examples, not rows read back from SQL.",
-    )
+    show("OUTPUT", f"Matching ids returned: {len(rows):,}")
 
 
 def step_statistics(conn, pause: bool) -> None:
-    demo.step("2. Database observer reads planner statistics", pause)
+    step(2, pause)
     show(
         "ATTACKER SQL",
         "SELECT n_distinct, most_common_freqs FROM pg_stats",
         "WHERE schemaname = 't11' AND tablename = %s AND attname = %s;",
-        "Parameters: ('demo_det', 'country_ct'), then ('demo_tag2', 'country_tag')",
+        "parameters: ('demo_det', 'country_ct'), then ('demo_tag2', 'country_tag')",
     )
-    show("LIVE OUTPUT")
-    demo.show_stats(conn)
-    show(
-        "WHAT IT REVEALS",
-        "ANALYZE published the encrypted-value and tag-group frequencies for query planning.",
-        "The observer reads them without decrypting or scanning the customer table.",
-    )
+    show("OUTPUT")
+    for table, column in (
+        (demo.DET_TABLE, "country_ct"),
+        (demo.tag_table(demo.TAG_BITS[0]), "country_tag"),
+    ):
+        n_distinct, freqs = conn.execute(
+            "SELECT n_distinct, most_common_freqs FROM pg_stats "
+            "WHERE schemaname = 't11' AND tablename = %s AND attname = %s",
+            (table.split(".")[1], column),
+        ).fetchone()
+        top = ", ".join(f"{freq:.3f}" for freq in (freqs or [])[:6])
+        print(f"{table}.{column}: n_distinct = {n_distinct:g}, most common freqs = {{{top}, ...}}")
 
 
 def step_attack(conn, truth: list[str], aux: dict[str, float], pause: bool) -> None:
-    demo.step("3. Attacker rank-matches those frequencies", pause)
+    step(3, pause)
     show(
-        "ATTACKER OPERATION",
+        "ATTACKER COMMAND",
         "counts = counts_from_pg_stats(conn, 't11.demo_det', 'country_ct')",
-        "aux = zipf_pmf(20, 1.0)  # public country distribution",
+        "aux = zipf_pmf(20, 1.0)",
         "guesses = frequency_attack(counts, aux)",
-        "For each ciphertext, guess the country with the same frequency rank.",
     )
     counts = counts_from_pg_stats(conn, demo.DET_TABLE, "country_ct")
     guesses = frequency_attack(counts, aux)
-    show("LIVE OUTPUT: THREE ATTACKER GUESSES")
+    show("OUTPUT: THREE GUESSES")
     for ciphertext, count in sorted(counts.items(), key=lambda item: -item[1])[:3]:
         print(
             f"0x{ciphertext.hex()[:12]}...  about {count:,} rows -> guessed {guesses[ciphertext]}"
         )
-    show("EVALUATOR OPERATION", "Compare guesses with the private synthetic truth to score them.")
-    show("LIVE OUTPUT: ROW RECOVERY")
-    demo.show_attack(conn, truth, aux)
     show(
-        "WHAT IT REVEALS",
-        "The attacker needs no key. PostgreSQL's frequencies plus a known distribution help",
-        "identify countries. This one-key demonstration is not the repeated experiment result.",
+        "EVALUATOR COMMAND",
+        "demo.attack(conn, 't11.demo_det', 'country_ct', truth, aux)",
+        "demo.attack(conn, 't11.demo_tag2', 'country_tag', truth, aux)",
+        "demo.attack(conn, 't11.demo_tag4', 'country_tag', truth, aux)",
     )
+    show("OUTPUT: ROW RECOVERY")
+    chance = 100 * Counter(truth).most_common(1)[0][1] / len(truth)
+    print(f"{'scheme':<28} rows recovered")
+    print(f"{'DET':<28} {demo.attack(conn, demo.DET_TABLE, 'country_ct', truth, aux):5.1f}%")
+    for bits in demo.TAG_BITS:
+        pct = demo.attack(conn, demo.tag_table(bits), "country_tag", truth, aux)
+        print(f"{f'TAG b={bits}':<28} {pct:5.1f}%")
+    print(f"{'top-country baseline':<28} {chance:5.1f}%")
 
 
 def step_lookup(conn, truth: list[str], master: bytes, pause: bool) -> None:
-    demo.step("4. Legitimate client searches for MA using TAG_2", pause)
+    step(4, pause)
     bits = demo.TAG_BITS[0]
     cipher = TagCipher(master, bits)
     table = demo.tag_table(bits)
     tokens = cipher.search_tokens("MA")
     sql = LOOKUP_SQL.format(table=table)
     show(
-        "CLIENT QUERY SENT TO POSTGRESQL",
-        f"MA -> tag parameter {[token.hex() for token in tokens]}",
+        "CLIENT SQL",
         f"{sql};",
+        f"country_tag parameter: {[token.hex() for token in tokens]}",
     )
     plan = conn.execute(f"EXPLAIN (COSTS OFF) {sql}", (tokens,)).fetchall()
-    show("LIVE OUTPUT: POSTGRESQL PLAN")
+    show("OUTPUT: POSTGRESQL PLAN")
     for (line,) in plan:
         print(line)
     result = lookup(conn, table, cipher, "MA")
     expected = sum(value == "MA" for value in truth)
     missed = expected - len(result.ids)
     show(
-        "LIVE OUTPUT: CLIENT FILTERING",
+        "OUTPUT: CLIENT FILTERING",
         f"Rows sent by PostgreSQL: {result.candidates:,}",
         f"Other countries dropped after decryption: {result.false_positives:,}",
         f"MA rows kept: {len(result.ids):,}; missed: {missed}",
     )
     if missed:
         raise RuntimeError(f"TAG lookup missed {missed} MA rows")
-    show(
-        "WHAT IT REVEALS",
-        "The short tag narrows the search, but the client must decrypt and filter the group.",
-        "Read the plan above: PostgreSQL may choose an index or a sequential scan for TAG_2.",
-    )
 
 
 def second_insert_value(cipher: TagCipher, decoys: dict[bytes, int]) -> str:
@@ -153,52 +162,45 @@ def second_insert_value(cipher: TagCipher, decoys: dict[bytes, int]) -> str:
 
 
 def step_insert(conn, truth: list[str], master: bytes, pause: bool) -> None:
-    demo.step("5. Known inserts against TAG and padded TAG with rewrite", pause)
+    step(5, pause)
     bits = demo.TAG_BITS[0]
     cipher = TagCipher(master, bits)
     tag_table = demo.tag_table(bits)
     groups = group_tags(bits)
     show(
-        "CLIENT OPERATION",
+        "CLIENT COMMAND",
         f"tag_pad.load(conn, '{demo.PAD_TABLE}', truth, cipher)",
-        "Encrypt real rows and decoys; pad all four tag groups to the same size.",
     )
     loaded = load_padded(conn, demo.PAD_TABLE, truth, cipher)
     labels = [demo.bits_of(tag, bits) for tag in groups]
-    show("LIVE OUTPUT: ROWS PER GROUP", "groups:       " + "  ".join(labels))
+    show("OUTPUT: ROWS PER GROUP", "groups:       " + "  ".join(labels))
     print("TAG_2:        " + "  ".join(map(str, demo.group_sizes(conn, tag_table, bits))))
     print("padded TAG_2: " + "  ".join(map(str, demo.group_sizes(conn, demo.PAD_TABLE, bits))))
     print(f"Stored rows after padding: {loaded.total_rows:,} ({loaded.overhead:.2f}x real rows)")
 
     inserts = ("MA", second_insert_value(cipher, plan(truth, cipher)))
-    print(f"Test inserts: {inserts[0]} and {inserts[1]} (chosen to show both padding paths).")
+    print(f"Test inserts: {inserts[0]}, {inserts[1]}")
     for value in inserts:
         for name, table in (("TAG_2", tag_table), ("padded + rewrite", demo.PAD_TABLE)):
             show(
-                "ATTACKER OBSERVATION",
-                f"Before and after the known {value} insert:",
+                "ATTACKER SQL",
                 f"SELECT country_tag, count(*) FROM {table} GROUP BY 1;",
                 f"SELECT DISTINCT country_tag FROM {table}",
                 "WHERE xmin::text::bigint > <before-xid>;",
             )
             if name == "TAG_2":
                 show(
-                    "CLIENT OPERATION",
+                    "CLIENT COMMAND / SQL",
                     f"insert_tagged(conn, '{table}', cipher, '{value}')",
                     f"INSERT INTO {table} VALUES (%s, %s, %s, %s);",
-                    "The client binds id, name, ciphertext and tag; it never sends the key.",
                 )
                 action = partial(demo.insert_tagged, conn, table, cipher, value)
             else:
                 show(
-                    "CLIENT OPERATION",
-                    "groups = group_tags(2)",
+                    "CLIENT COMMAND / SQL",
                     f"tag_pad.insert(conn, '{table}', cipher, '{value}',",
                     "               groups, rewrite_all=True)",
-                    f"SQL: SELECT id, country_ct FROM {table} WHERE country_tag = %s;",
-                    "Client decrypts candidates to find a decoy in that group.",
-                    "SQL: UPDATE one decoy, or INSERT one row in every group;",
-                    "on replacement, UPDATE one row in each other group. Commit together.",
+                    f"SELECT id, country_ct FROM {table} WHERE country_tag = %s;",
                 )
                 action = partial(insert, conn, table, cipher, value, groups, rewrite_all=True)
             before = demo.group_sizes(conn, table, bits)
@@ -206,33 +208,25 @@ def step_insert(conn, truth: list[str], master: bytes, pause: bool) -> None:
             after = demo.group_sizes(conn, table, bits)
             changed = [label for label, hit in zip(labels, written, strict=True) if hit]
             show(
-                "LIVE OUTPUT",
+                "OUTPUT",
                 f"{name}, inserted {value}: before {before} -> after {after}",
                 f"Count changes: {growth}; groups with new row versions: {changed}",
-                f"Attacker conclusion: {demo.verdict(value, growth, written, labels)}",
             )
-            if name != "TAG_2":
-                path = (
-                    "replaced a decoy and rewrote the other groups"
-                    if not any(growth)
-                    else ("added one row to every group")
-                )
-                print(f"Client path taken: {path}.")
+    tokens = cipher.search_tokens("MA")
+    show(
+        "CLIENT SQL",
+        LOOKUP_SQL.format(table=demo.PAD_TABLE) + ";",
+        f"country_tag parameter: {[token.hex() for token in tokens]}",
+    )
     result = lookup(conn, demo.PAD_TABLE, cipher, "MA")
     expected = sum(value == "MA" for value in truth) + inserts.count("MA")
     show(
-        "LIVE OUTPUT: SEARCH STILL WORKS",
+        "OUTPUT: PADDED LOOKUP",
         f"MA candidates: {result.candidates:,}; MA rows kept: {len(result.ids):,}; "
         f"expected: {expected:,}",
     )
     if len(result.ids) != expected:
         raise RuntimeError("padded lookup did not return the expected MA rows")
-    show(
-        "WHAT IT REVEALS",
-        "With TAG, one group stands out. With padding and rewrite, these count and xmin",
-        "observations do not identify the inserted country's tag.",
-        "Other leaks were not tested here.",
-    )
 
 
 def main() -> int:
@@ -245,18 +239,18 @@ def main() -> int:
     try:
         with psycopg.connect(dsn(), autocommit=True) as conn:
             show(
-                "CLIENT SETUP",
+                "CLIENT COMMAND / SQL",
                 f"sample(zipf_pmf({demo.K}, 1.0), {demo.ROWS}, seed={demo.SEED})",
-                "master = os.urandom(96)  # fresh symmetric key, kept by the Python client",
-                "Create demo DET/TAG tables; encrypt and COPY rows.",
+                "master = os.urandom(96)",
+                "demo.setup(conn, truth, master)",
                 "COPY t11.demo_det (id, name, country_ct) FROM STDIN;",
                 "COPY t11.demo_tag2 (id, name, country_ct, country_tag) FROM STDIN;",
                 "COPY t11.demo_tag4 (id, name, country_ct, country_tag) FROM STDIN;",
-                "ANALYZE computes planner statistics.",
+                "ANALYZE t11.demo_det;",
             )
             demo.setup(conn, truth, master)
-            show("LIVE OUTPUT", f"Loaded {len(truth):,} synthetic customers into demo tables.")
-            step_storage(conn, truth, master, args.pause)
+            show("OUTPUT", f"Loaded {len(truth):,} synthetic customers into demo tables.")
+            step_storage(conn, master, args.pause)
             step_statistics(conn, args.pause)
             step_attack(conn, truth, aux, args.pause)
             step_lookup(conn, truth, master, args.pause)

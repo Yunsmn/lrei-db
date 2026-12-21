@@ -75,8 +75,8 @@ jobs:
       - name: Guided presentation demo shows both padded insert paths
         run: |
           uv run python -m t11.demo_guided > "$RUNNER_TEMP/guided-demo.txt"
-          grep -q "Client path taken: added one row to every group" "$RUNNER_TEMP/guided-demo.txt"
-          grep -q "Client path taken: replaced a decoy" "$RUNNER_TEMP/guided-demo.txt"
+          grep -q "Count changes: \[1, 1, 1, 1\]" "$RUNNER_TEMP/guided-demo.txt"
+          grep -q "Count changes: \[0, 0, 0, 0\]" "$RUNNER_TEMP/guided-demo.txt"
       - name: pytest (with database)
         run: uv run pytest -v -m db
       - name: J2 prototype runs end to end (make demo, 1 run)

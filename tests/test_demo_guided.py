@@ -20,10 +20,8 @@ def test_second_known_insert_takes_the_other_padding_path(key_byte):
     ma_tag = cipher.tag("MA")
     other_tag = cipher.tag(other)
     if decoys[ma_tag]:
-        # MA replaces a decoy, leaving a zero-decoy group for the second insert.
         assert decoys[other_tag] == 0
     else:
-        # MA grows every group, adding a decoy to any other group.
         assert other_tag != ma_tag
 
 

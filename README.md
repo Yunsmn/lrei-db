@@ -173,9 +173,10 @@ attacker, (3) the frequency attack on DET and on tags, (4) a search through the 
 (5) an insert attacker against TAG and against padded TAG. The key is new on every run, so the
 numbers move a little.
 
-The guided version uses the same `t11.demo_*` tables and core operations, but prints the
-client calls and SQL before each result, followed by what that observation supports. Both
-versions are one-key demonstrations; the recorded experiments supply the reported averages.
+The guided version uses the same `t11.demo_*` tables and core operations, and prints only
+the client/attacker commands and their outputs. Presenter explanations are separate in
+[`docs/demo-guided-speaker-notes.md`](docs/demo-guided-speaker-notes.md). Both versions
+are one-key demonstrations; the recorded experiments supply the reported averages.
 
 Port 5432 already taken? Put `ADM_PG_PORT=5433` in `.env` (read by Docker and Python).
 `make reset` wipes the volume and reloads everything. The client key is in `.t11_key`
