@@ -15,6 +15,9 @@
 
 Imad has joined the repo. The role above was a proposal and was not confirmed before the hand-in.
 Youssef assembled the paper and the annex (#29, #44).
+On 21 Dec, Imad prepared a post-hand-in result check and defense explanation with
+Codex in [`docs/imad-defense-review.md`](docs/imad-defense-review.md).
+This does not change the authorship of the submitted experiments or paper text.
 
 ## 1. The project in one paragraph
 
