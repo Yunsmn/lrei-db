@@ -5,7 +5,7 @@ PSQL := docker compose exec postgres psql -U adm adm_lab
 # non-interactive variant for scripts (also works in CI, where there is no TTY); stops on SQL errors
 PSQL_RUN := docker compose exec -T postgres psql -U adm adm_lab -v ON_ERROR_STOP=1
 
-.PHONY: setup up down reset psql check t11-check load demo cost cost-quick pad tag-cost tradeoff det-insert test lint format
+.PHONY: setup up down reset psql check t11-check load demo cost cost-quick pad tag-cost tradeoff det-insert insert-cost test lint format
 
 setup:            ## install Python deps into .venv
 	uv sync
@@ -51,6 +51,9 @@ t11-check:        ## what the server sees for each scheme
 
 det-insert:       ## experiment 07: insert attacker on deterministic encryption
 	uv run python experiments/07_det_insert_attack.py
+
+insert-cost:      ## experiment 08: client-observed insert cost, including padded rewrites
+	uv run python experiments/08_insert_cost.py
 
 test:             ## unit tests + DB tests (DB tests are skipped if the container is not up/loaded)
 	uv run pytest -q
