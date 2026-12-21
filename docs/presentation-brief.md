@@ -162,3 +162,7 @@ The key is new each run, so the numbers change. The storage factor in step 5 is 
 | setup, cost, CI (exp 02, 06) | Youssef | Imad |
 | demo (five steps, ready) | to decide who runs it | Youssef |
 | paper assembly | Youssef (done, #29) | everyone checks their own section |
+
+Imad's checked figures and speaking notes for the setup and cost segment are in
+[`imad-defense-review.md`](imad-defense-review.md). This is preparation after the
+paper hand-in; the speaking assignments above still need agreement from the team.
