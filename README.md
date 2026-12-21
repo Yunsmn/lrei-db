@@ -157,6 +157,7 @@ make load       # encrypt customers.country into the RND, DET and TAG tables
 make t11-check  # what the server sees for each scheme
 
 uv run python -m t11.demo --pause   # live demo, 5 steps (below)
+uv run python -m t11.demo_guided --pause  # same story with commands, live output and explanations
 
 make demo       # experiment 01
 make cost       # experiment 02 (restarts PostgreSQL)
@@ -171,6 +172,11 @@ The demo shows: (1) what the server stores under DET and TAG, (2) what `pg_stats
 attacker, (3) the frequency attack on DET and on tags, (4) a search through the tag index, and
 (5) an insert attacker against TAG and against padded TAG. The key is new on every run, so the
 numbers move a little.
+
+The guided version uses the same `t11.demo_*` tables and core operations, and prints only
+the client/attacker commands and their outputs. Presenter explanations are separate in
+[`docs/demo-guided-speaker-notes.md`](docs/demo-guided-speaker-notes.md). Both versions
+are one-key demonstrations; the recorded experiments supply the reported averages.
 
 Port 5432 already taken? Put `ADM_PG_PORT=5433` in `.env` (read by Docker and Python).
 `make reset` wipes the volume and reloads everything. The client key is in `.t11_key`
