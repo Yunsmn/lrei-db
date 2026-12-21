@@ -6,7 +6,7 @@
 
 <!-- Commands you ran (make test, make t11-check, an experiment script...) and what you saw. -->
 
-## Checklist (rules from the handout, see teammates.md §6)
+## Checklist (rules from the handout)
 
 - [ ] CI is green (lint, unit tests, PostgreSQL integration, project rules)
 - [ ] Experiment results in this PR? Their `predictions/NN-*.md` was committed **before** the run,

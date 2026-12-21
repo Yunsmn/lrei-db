@@ -4,7 +4,7 @@ The attacker has no key. It sees ciphertext counts (here read from PostgreSQL's 
 statistics, pg_stats, so it does not even scan the table) and knows the public distribution of
 the attribute (aux). It matches the i-th most frequent ciphertext to the i-th most likely value.
 
-Shared interface (teammates.md): attack(counts, aux) -> {ciphertext: guessed plaintext}.
+Shared interface: attack(counts, aux) -> {ciphertext: guessed plaintext}.
 """
 
 import psycopg
