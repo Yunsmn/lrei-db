@@ -112,9 +112,38 @@ commit. CI checks that order on every pull request. Wrong predictions are kept a
 | 05 | padded TAG against the frequency and insert attackers, storage | `make pad` | Younes |
 | 06 | lookup cost and storage of TAG and padded TAG | `make tag-cost` | Youssef |
 | 07 | insert attacker on DET | `make det-insert` | Younes |
+| 08 | client-observed insert cost, including padded rewrites | `make insert-cost` | Imad (post-hand-in) |
 
 Raw results are in [`results/`](results/), and the paper's tables are recomputed from these CSV
-files. `make tradeoff` redraws the figure above.
+files. `make tradeoff` redraws the figure above. Experiment 08 is a post-hand-in
+follow-up and is not part of the submitted paper or its figure.
+
+### Insert-cost follow-up (experiment 08)
+
+On an isolated local PostgreSQL 16 container, we timed 20 client-observed inserts
+per scheme over five fresh keys and synthetic 10,000-row samples. Each time includes
+encryption, database calls and the committed write, but excludes initial loading and
+the subsequent correctness check. The table reports the median of each run's median;
+the host's speed varied between runs. It is not directly comparable to the paper's
+lookup times, which were measured on another machine.
+
+| Scheme | Median insert | Median ratio to DET within the same run |
+|---|---:|---:|
+| RND | 3.14 ms | 1.1× |
+| DET | 2.70 ms | 1.0× |
+| TAG, b = 2 | 3.24 ms | 1.2× |
+| padded TAG, b = 2 | 26.90 ms | 9.0× |
+| padded TAG with rewrite, b = 2 | 35.25 ms | 10.6× |
+| padded TAG with rewrite, b = 4 | 50.85 ms | 18.8× |
+| padded TAG with rewrite, b = 8 (occupied groups) | 57.77 ms | 21.4× |
+
+At b = 2, plain padding replaced a decoy in 70 of 100 inserts and grew every
+group in 30; the latter path was slower. Rewriting adds one database write per
+padded group, including the inserted row. These are costs of this Python and SQL
+implementation on one host, not a general PostgreSQL performance claim. The raw
+per-insert measurements and prediction comparison are in
+[`results/08_insert_cost.csv`](results/08_insert_cost.csv) and
+[`predictions/08-insert-cost.md`](predictions/08-insert-cost.md).
 
 ## Running it
 
@@ -133,6 +162,7 @@ make demo       # experiment 01
 make cost       # experiment 02 (restarts PostgreSQL)
 make pad        # experiment 05, about 1.5 min
 make tag-cost   # experiment 06 (restarts PostgreSQL)
+make insert-cost # experiment 08, insert timing and correctness checks
 make tradeoff   # the trade-off figure
 make test       # unit tests, plus DB tests when the container is up
 ```
@@ -175,7 +205,8 @@ or `.t11_key` committed, and predictions committed before their results
   one value can reveal how many decoys its group had left.
 - We checked row order and row versions, but not the WAL, dead tuples or index page splits.
 - The data is synthetic, with one size and one skew, on one laptop. The attackers are the ones
-  we built; a smarter one may do better. We did not time inserts.
+  we built; a smarter one may do better. The submitted paper did not time inserts;
+  the separate experiment 08 follow-up measures this implementation on another host.
 
 ## References
 
